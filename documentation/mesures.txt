@@ -1,0 +1,13 @@
+passages 276 | préparation 97 s | fichier 1276 Ko
+                         nb  mots(4)  sens(4)     les deux
+jeu 1 mots                7        7        7            7
+jeu 1 references          5        5        4            5
+jeu 1 sens               18        4       18           18
+jeu 1 langue             10        2       10           10
+jeu 2 numéro             20       20       16           20
+jeu 2 nom                10       10       10           10
+jeu 2 autres mots        10        3       10           10
+jeu 1 [40, 18, 39, 40]
+jeu 2 [40, 33, 36, 40]
+question médiane 241 ms, pire 289 ms | passages envoyés : moyenne 4.8, max 6
+sans réponse, passages envoyés : [6, 0, 5, 3, 2, 0, 2, 4]

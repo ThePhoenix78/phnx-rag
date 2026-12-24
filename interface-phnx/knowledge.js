@@ -1,0 +1,388 @@
+import { driveContext } from './site-drive-context.js?v=1';
+const el = id => document.getElementById('kb-' + id);
+const request = driveContext.request;
+let version = '', loaded = false, dirty = false;
+function status(message, retry) {
+  const region = el('status');
+  region.textContent = message;
+  if (retry) region.append(action('Réessayer', retry));
+}
+function busy(form, active, label) {
+  form.inert = active;
+  form.setAttribute('aria-busy', String(active));
+  const button = form.querySelector('button[type=submit]');
+  if (!button.dataset.label) button.dataset.label = button.textContent;
+  button.disabled = active;
+  button.textContent = active ? label : button.dataset.label;
+}
+function markDirty() { dirty = true; el('save-state').textContent = 'Modifications à enregistrer'; }
+function addDoc(title = '', text = '', file = '', readonly = false) {
+  if (el('docs').children.length >= 200) throw Error('Maximum de 200 documents.');
+  const box = document.createElement('details');
+  box.className = 'kb-document'; box.open = !title; box.dataset.file = file; if (readonly) box.dataset.readonly = '1';
+  const legend = document.createElement('summary');
+  legend.setAttribute('data-no-i18n', '');
+  legend.textContent = title || 'Nouveau document';
+  box.append(legend);
+  for (const [tag, caption, value, limit] of [['input', 'Titre', title, 150], ['textarea', 'Contenu', text, 180000]]) {
+    const label = document.createElement('label'), field = document.createElement(tag);
+    label.textContent = caption;
+    if (tag === 'input') field.type = 'text'; else field.rows = 4;
+    field.maxLength = limit; field.required = true; field.value = value;
+    if (tag === 'input') field.addEventListener('input', () => { legend.textContent = field.value.trim() || 'Nouveau document'; });
+    if (readonly) field.readOnly = true;
+    label.append(field); box.append(label);
+  }
+  if (readonly) { const n = document.createElement('p'); n.className = 'kb-hint'; n.textContent = 'Texte extrait du fichier (PDF, Word, tableur ou présentation) : modifiable depuis le cloud.'; box.append(n); }
+  const remove = document.createElement('button');
+  remove.type = 'button'; remove.textContent = 'Retirer ce document';
+  remove.onclick = () => {
+    if (box.dataset.file && !confirm('Retirer « ' + (legend.textContent) + ' » ? Le fichier sera supprimé du dossier RAG de votre cloud à l’enregistrement.')) return;
+    box.remove(); markDirty();
+  };
+  box.append(remove); el('docs').append(box);
+}
+const VIEWS = {'#rag': 'ask', '#sources': 'sources', '#api': 'api'};
+function setView(view) {
+  el('page').dataset.view = view;
+  document.querySelectorAll('.kb-views a').forEach(link => {
+    if (link.dataset.view === view) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  if (view === 'sources') el('settings').open = true;
+  if (view === 'api') loadKeys();
+  if (view !== 'ask' && matchMedia('(min-width: 700px)').matches)
+    (view === 'api' ? el('api-card') : document.querySelector('.kb-library')).scrollIntoView({block: 'start', behavior: 'smooth'});
+}
+function mode(kb) {
+  el('page').hidden = !kb; el('conversation').hidden = kb;
+  el('open').setAttribute('aria-pressed', String(kb)); el('chat').setAttribute('aria-pressed', String(!kb));
+}
+el('chat').onclick = () => mode(false);
+const KINDS = {pdf:'PDF', doc:'Word', docx:'Word', xlsx:'Excel', xlsm:'Excel', csv:'CSV', pptx:'PowerPoint', md:'Texte', txt:'Texte'};
+const kindOf = name => KINDS[(String(name).split('.').pop() || '').toLowerCase()] || 'Texte';
+const kchars = n => n < 1000 ? n + ' car.' : Math.round(n / 1000) + ' k car.';
+function row(kind, cls, title, meta, off) {
+  const li = document.createElement('li'), badge = document.createElement('span'), name = document.createElement('span'), m = document.createElement('span');
+  if (off) li.className = 'kb-ov-off';
+  badge.className = 'kb-type ' + cls; badge.textContent = kind;
+  name.className = 'kb-ov-name'; name.textContent = title; name.title = title;
+  m.className = 'kb-ov-meta'; m.textContent = meta;
+  li.append(badge, name, m); return li;
+}
+function overview(base) {
+  const docs = base.documents || [], skipped = base.skipped || [];
+  let used = 0;
+  const rows = docs.map(d => {
+    const n = (d.text || '').length; used += n;
+    const kind = kindOf(d.title);
+    return row(kind, 'kb-type-' + kind.toLowerCase(), d.title, kchars(n) + (d.readonly ? ' · lecture seule' : ''));
+  });
+  const ocrLabel = { queued: 'OCR en cours…', running: 'OCR en cours…', waiting: 'OCR en attente', error: 'OCR impossible' };
+  for (const o of base.ocr || []) rows.push(row('OCR', 'kb-type-off', o.name, (ocrLabel[o.state] || 'OCR') + (o.error ? ' : ' + o.error : ''), o.state === 'error'));
+  for (const path of skipped) rows.push(row('!', 'kb-type-off', path, 'non lu', true));
+  el('overview').replaceChildren(...rows);
+  const pct = Math.min(100, Math.round(Math.max(used / 1500000, docs.length / 200) * 100));
+  el('meter-fill').style.width = pct + '%';
+  el('meter-fill').dataset.level = pct > 90 ? 'high' : pct > 70 ? 'mid' : 'low';
+  el('meter-text').textContent = docs.length + ' / 200 documents · ' + kchars(used);
+  el('empty').hidden = docs.length > 0;
+  suggestions(docs);
+}
+function suggestions(docs) {
+  const box = el('suggest'); box.replaceChildren();
+  if (!docs.length) return;
+  const first = docs[0].title.replace(/\.[^.]+$/, '');
+  for (const q of ['Résume l’ensemble de mes documents en 5 points.', 'Que dit « ' + first + ' » ?', 'Quelles dates ou échéances apparaissent dans mes documents ?']) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'kb-chip'; b.textContent = q;
+    b.onclick = () => { el('question').value = q; el('question').focus(); };
+    box.append(b);
+  }
+}
+function renderAnswer(target, text, cards) {
+  target.replaceChildren();
+  for (const part of String(text).split(/(\[\d{1,2}\])/)) {
+    const m = /^\[(\d{1,2})\]$/.exec(part);
+    const card = m && cards[Number(m[1]) - 1];
+    if (!card) { target.append(part); continue; }
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'kb-cite'; b.textContent = m[1];
+    b.title = 'Voir la source ' + m[1]; b.setAttribute('aria-label', 'Voir la source ' + m[1]);
+    b.onclick = () => { card.open = true; card.scrollIntoView({block: 'nearest', behavior: 'smooth'}); card.classList.add('kb-flash'); setTimeout(() => card.classList.remove('kb-flash'), 1200); };
+    target.append(b);
+  }
+}
+function sourceCards(sources) {
+  return sources.map((s, i) => {
+    const details = document.createElement('details'), summary = document.createElement('summary'), num = document.createElement('span'), badge = document.createElement('span'), name = document.createElement('span'), p = document.createElement('p');
+    details.className = 'kb-src'; num.className = 'kb-src-num'; num.textContent = i + 1;
+    const kind = kindOf(s.title); badge.className = 'kb-type kb-type-' + kind.toLowerCase(); badge.textContent = kind;
+    name.textContent = s.title + ' · passage ' + s.passage; p.textContent = s.text;
+    summary.append(num, badge, name); details.append(summary, p);
+    return details;
+  });
+}
+const history = [];
+function showResult(question, res) {
+  el('question').value = question;
+  const cards = sourceCards(res.sources);
+  el('sources').replaceChildren(...cards);
+  renderAnswer(el('answer'), res.answer, cards);
+  el('mode').hidden = !sens || res.search !== 'mots' && res.search !== 'partiel';
+  el('result').hidden = false;
+}
+function pushHistory(question, res) {
+  history.unshift({question, res});
+  if (history.length > 10) history.pop();
+  el('history-box').hidden = history.length < 2;
+  el('history-count').textContent = '· ' + (history.length - 1);
+  el('history').replaceChildren(...history.slice(1).map(h => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.textContent = h.question; b.onclick = () => showResult(h.question, h.res);
+    li.append(b); return li;
+  }));
+}
+// Préparation de la recherche par le sens : avancement, et rien du tout quand elle est prête
+function indexState(base) {
+  const x = base.index || {}, left = x.active && x.total > x.done;
+  el('index').hidden = !left;
+  if (left) { el('index-text').textContent = Math.floor(x.done / x.total * 100) + ' %'; el('index-bar').max = x.total; el('index-bar').value = x.done; }
+  return left;
+}
+let sens = true;   // faux si la recherche par le sens est coupée : rien à signaler alors
+const pending = base => (base.ocr || []).some(o => o.state !== 'error') || (base.index && base.index.active && base.index.total > base.index.done);
+function showBase(base) {
+  sens = !base.index || base.index.active;
+  indexState(base);
+  overview(base);
+  version = base.version; el('instructions').value = base.instructions;
+  el('docs').replaceChildren(); base.documents.forEach(d => addDoc(d.title, d.text, d.file || '', !!d.readonly));
+  el('stat-docs').textContent = base.documents.length;
+  if (base.folder) el('folder-link').href = '/cloud?folder=' + encodeURIComponent(base.folder);
+  const skipped = base.skipped || [];
+  el('skipped').hidden = !skipped.length;
+  el('skipped').textContent = skipped.length ? 'Non lus (format non pris en charge, fichier abîmé, vide ou au-delà de la limite) : ' + skipped.join(', ') : '';
+  clearTimeout(ocrTimer);
+  if (pending(base)) ocrTimer = setTimeout(pollOcr, 15000);
+}
+// PDF scannés : une copie texte « (OCR).txt » est créée à côté ; la liste se met à jour seule
+let ocrTimer = 0;
+async function pollOcr() {
+  if (document.hidden) { ocrTimer = setTimeout(pollOcr, 15000); return; }
+  try {
+    const base = await request('GET', '/knowledge');
+    if (dirty) { overview(base); indexState(base); if (pending(base)) ocrTimer = setTimeout(pollOcr, 15000); }
+    else showBase(base);
+  } catch (e) { ocrTimer = setTimeout(pollOcr, 30000); }
+}
+async function loadLibrary() {
+  mode(true);
+  if (loaded || el('open').disabled) return;
+  status('Chargement…');
+  el('open').disabled = true; el('form').inert = true; el('ask').inert = true;
+  try {
+    const base = await request('GET', '/knowledge');
+    version = base.version; el('instructions').value = base.instructions;
+    showBase(base);
+    loaded = true; el('settings').open = true;
+    status('');
+  } catch (e) { status(e.message, loadLibrary); }
+  finally { el('open').disabled = false; el('form').inert = !loaded; el('ask').inert = !loaded; }
+};
+el('form').oninput = () => { markDirty(); };
+el('add').onclick = () => { try { addDoc(); markDirty(); el('docs').lastElementChild.querySelector('input').focus(); } catch (e) { status(e.message); } };
+el('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    if (!/\.(txt|md)$/i.test(f.name) || f.size > 720000) throw Error('Choisissez un fichier texte UTF-8 de 180 000 caractères maximum.');
+    const text = new TextDecoder('utf-8', {fatal:true}).decode(await f.arrayBuffer());
+    if (!text.trim() || text.length > 180000) throw Error('Le fichier est vide ou trop long.');
+    addDoc(f.name, text); markDirty(); status('Document ajouté. Enregistrez la base.');
+  } catch (err) { status(err.message); }
+  e.target.value = '';
+};
+el('form').onsubmit = async e => {
+  e.preventDefault(); busy(el('form'), true, 'Enregistrement…');
+  try {
+    const documents = [...el('docs').children].map(box => ({title:box.querySelector('input').value,text:box.querySelector('textarea').value,file:box.dataset.file||'',readonly:!!box.dataset.readonly}));
+    const saved = await request('PUT', '/knowledge', {version, instructions:el('instructions').value, documents});
+    showBase(saved); dirty = false; el('save-state').textContent = ''; status('Base enregistrée.');
+  } catch (err) { status(err.message); } finally { busy(el('form'), false); }
+};
+el('ask').onsubmit = async e => {
+  e.preventDefault();
+  if (dirty) { location.hash = 'sources'; status('Enregistrez vos modifications avant de poser la question.'); el('form').querySelector('button[type=submit]').focus(); return; }
+  busy(el('ask'), true, 'Recherche en cours…'); el('result').hidden = true; status('Recherche dans votre base…');
+  try {
+    const res = await request('POST', '/knowledge/ask', {question:el('question').value});
+    const q = el('question').value;
+    showResult(q, res); pushHistory(q, res); status('');
+  } catch (err) { status(err.message); } finally { busy(el('ask'), false); }
+};
+const countDocs = () => {
+  const n = el('docs').children.length;
+  el('count').textContent = n ? '· ' + n + (n === 1 ? ' document' : ' documents') : '· Aucun document';
+};
+new MutationObserver(countDocs).observe(el('docs'), {childList:true});
+countDocs();
+el('local').onclick = () => el('file').click();
+const picker = el('picker');
+let folderRequest = 0;
+function action(label, handler) {
+  const button = document.createElement('button');
+  button.type = 'button'; button.textContent = label; button.title = label; button.onclick = handler;
+  return button;
+}
+async function browse(trail) {
+  const serial = ++folderRequest;
+  el('path').replaceChildren(...trail.map((folder,i) => action(folder.name, () => browse(trail.slice(0,i+1)))));
+  el('list').textContent = 'Chargement…';
+  try {
+    const data = await driveContext.drive('GET','/items?folder=' + encodeURIComponent(trail[trail.length-1].id));
+    if (serial !== folderRequest) return;
+    const rows = [];
+    for (const item of data.items) {
+      if (item.type === 'folder') rows.push(action('Dossier · ' + item.name, () => browse([...trail,item])));
+      else if (item.type === 'file' && /\.(md|txt)$/i.test(item.name)) rows.push(action(item.name, async () => {
+        const attempt = ++folderRequest;
+        el('list').textContent = 'Import en cours…';
+        try {
+          const doc = await request('POST','/knowledge/import',{id:item.id});
+          if (attempt !== folderRequest) return;
+          addDoc(doc.title,doc.text); markDirty(); picker.close();
+          status('Document ajouté. Enregistrez la base pour l’interroger.');
+        } catch (e) { if (attempt === folderRequest) el('list').textContent = e.message; }
+      }));
+    }
+    rows.forEach(row => row.setAttribute('data-no-i18n',''));
+    el('list').replaceChildren(...(rows.length ? rows : ['Aucun dossier ni fichier .txt ou .md ici.']));
+  } catch (e) { if (serial === folderRequest) el('list').replaceChildren(e.message, action('Réessayer', () => browse(trail))); }
+}
+el('cloud').onclick = () => { picker.showModal(); browse([{name:'Mon cloud',id:'root'}]); };
+el('close').onclick = () => picker.close();
+picker.addEventListener('close', () => { folderRequest++; });
+function syncLocation() {
+  const view = VIEWS[location.hash];
+  if (view) { loadLibrary(); setView(view); } else mode(false);
+}
+el('chat').addEventListener('click', () => { if (location.hash) location.hash = ''; });
+el('open').onclick = () => { if (VIEWS[location.hash]) syncLocation(); else location.hash = 'rag'; };
+el('page').addEventListener('focusin', e => {
+  if (matchMedia('(pointer: coarse)').matches && e.target.matches('textarea,input[type=text]'))
+    e.target.scrollIntoView({block:'center'});
+});
+document.querySelector('.phnx-skip[href="#content"]')?.addEventListener('click', event => {
+  event.preventDefault();
+  document.getElementById('content').focus();
+});
+window.addEventListener('hashchange',syncLocation);
+
+// --- API : clés rag_… et exemples -------------------------------------------
+const endpoint = (location.hostname.startsWith('msg.') || !location.hostname.includes('.') || /^[\d.]+$/.test(location.hostname) ? location.origin
+  : 'https://msg.' + location.hostname.replace(/^www\./, '')) + '/api/v1/rag/ask';
+el('endpoint').textContent = endpoint;
+async function copy(text, button) {
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const area = document.createElement('textarea');
+    area.value = text; area.setAttribute('readonly', ''); area.className = 'kb-offscreen';
+    document.body.append(area); area.select(); document.execCommand('copy'); area.remove();
+  }
+  const label = button.dataset.label || button.textContent;
+  button.dataset.label = label; button.textContent = 'Copié';
+  setTimeout(() => { button.textContent = label; }, 1500);
+}
+el('copy-endpoint').onclick = e => copy(endpoint, e.currentTarget);
+const Q = 'Que disent mes documents sur les horaires ?';
+const EXAMPLES = {
+  curl: k => `curl -X POST ${endpoint} \\
+  -H "Authorization: Bearer ${k}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"question": "${Q}"}'`,
+  js: k => `// Côté serveur (Node 18+). Clé dans une variable d'environnement : ${k}
+const res = await fetch("${endpoint}", {
+  method: "POST",
+  headers: {
+    "Authorization": "Bearer " + process.env.PHNX_RAG_KEY,
+    "Content-Type": "application/json"
+  },
+  body: JSON.stringify({ question: "${Q}" })
+});
+const { answer, sources } = await res.json();
+console.log(answer);`,
+  py: k => `# Clé dans une variable d'environnement : ${k}
+import os, requests
+
+res = requests.post(
+    "${endpoint}",
+    headers={"Authorization": "Bearer " + os.environ["PHNX_RAG_KEY"]},
+    json={"question": "${Q}"},
+    timeout=90,
+)
+res.raise_for_status()
+data = res.json()
+print(data["answer"])
+for s in data["sources"]:
+    print(s["title"], "passage", s["passage"])`
+};
+let exampleKind = 'curl', exampleKey = 'rag_VOTRE_CLE';
+function renderExample() {
+  el('example').textContent = EXAMPLES[exampleKind](exampleKey);
+  document.querySelectorAll('.kb-ex-tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ex === exampleKind)));
+}
+document.querySelectorAll('.kb-ex-tabs button').forEach(b => { b.onclick = () => { exampleKind = b.dataset.ex; renderExample(); }; });
+el('copy-example').onclick = e => copy(el('example').textContent, e.currentTarget);
+renderExample();
+const fmtDate = t => t ? new Date(t * 1000).toLocaleString(window.phnxLocale ? window.phnxLocale() : undefined,
+  {dateStyle: 'short', timeStyle: 'short'}) : 'jamais';
+let keysLoaded = false, keyLimit = 200, keyMax = 5;
+async function loadKeys(force) {
+  if (keysLoaded && !force) return;
+  el('keys').textContent = 'Chargement…';
+  try {
+    const data = await request('GET', '/knowledge/keys');
+    keysLoaded = true; keyLimit = data.daily_limit; keyMax = data.max_keys;
+    el('daily').textContent = keyLimit;
+    el('key-count').textContent = '· ' + data.keys.length + ' / ' + keyMax;
+    el('stat-keys').textContent = data.keys.filter(k => !k.expired).length;
+    el('key-form').querySelector('button[type=submit]').disabled = data.keys.length >= keyMax;
+    if (!data.keys.length) {
+      const empty = document.createElement('li');
+      empty.className = 'kb-empty'; empty.textContent = 'Aucune clé pour le moment.';
+      el('keys').replaceChildren(empty); return;
+    }
+    el('keys').replaceChildren(...data.keys.map(k => {
+      const li = document.createElement('li'), info = document.createElement('div'), name = document.createElement('strong'),
+        meta = document.createElement('small'), code = document.createElement('code');
+      name.textContent = k.name; name.setAttribute('data-no-i18n', '');
+      code.textContent = k.prefix + '…'; code.setAttribute('data-no-i18n', '');
+      const badge = document.createElement('span');
+      badge.className = 'kb-badge' + (k.expired ? ' kb-badge-off' : '');
+      badge.textContent = k.expired ? 'Expirée' : 'Active';
+      meta.append(code, ' · expire le ' + fmtDate(k.expires) + ' · dernier appel : ' + fmtDate(k.last_used)
+        + ' · aujourd’hui ' + k.today + ' / ' + keyLimit);
+      const head = document.createElement('span'); head.className = 'kb-key-head'; head.append(name, badge);
+      info.append(head, meta);
+      li.append(info, action('Révoquer', async () => {
+        if (!confirm('Révoquer la clé « ' + k.name + ' » ? Les applications qui l’utilisent ne pourront plus interroger votre base.')) return;
+        try { await request('DELETE', '/knowledge/keys/' + encodeURIComponent(k.id)); status('Clé révoquée.'); loadKeys(true); }
+        catch (e) { status(e.message); }
+      }));
+      return li;
+    }));
+  } catch (e) { el('keys').replaceChildren(e.message, action('Réessayer', () => loadKeys(true))); }
+}
+el('key-form').onsubmit = async e => {
+  e.preventDefault(); busy(el('key-form'), true, 'Création…');
+  try {
+    const k = await request('POST', '/knowledge/keys', {name: el('key-name').value, days: Number(el('key-days').value)});
+    el('new-secret').textContent = k.secret; el('new-key').hidden = false; el('key-name').value = '';
+    exampleKey = k.secret; renderExample();
+    el('copy-secret').focus();
+  } catch (err) { status(err.message); } finally { busy(el('key-form'), false); if (keysLoaded) loadKeys(true); }
+};
+el('copy-secret').onclick = e => copy(el('new-secret').textContent, e.currentTarget);
+el('hide-key').onclick = () => {
+  el('new-key').hidden = true; el('new-secret').textContent = '';
+  exampleKey = 'rag_VOTRE_CLE'; renderExample(); el('key-name').focus();
+};
+syncLocation();

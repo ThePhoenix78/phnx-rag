@@ -1,0 +1,15 @@
+numpy==2.4.6
+httpx==0.28.1
+fastapi==0.139.2
+uvicorn==0.51.0
+cryptography==49.0.0
+python-docx==1.2.0
+openpyxl==3.1.5
+python-pptx==1.0.2
+lxml==6.1.1
+pypdfium2==5.15.2
+pypdf==6.14.2
+pikepdf==10.18.4
+reportlab==5.0.1
+pillow==12.2.0
+# Facultatif, tableaux des PDF : pdfplumber

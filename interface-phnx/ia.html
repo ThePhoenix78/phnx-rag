@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8">
+    <title>[[TITLE]] - Assistant IA</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <link rel="shortcut icon" type="image/x-icon" href="/img/favicon.ico">
+    <link rel="stylesheet" href="/css/main.css?v=20261115u">
+    <link rel="stylesheet" href="/ai/ai-panel.css?v=36">
+    <link rel="stylesheet" href="/ai/knowledge.css?v=10">
+    <script defer src="/js/phnx-i18n.js?v=28" data-cat="/js/i18n-" data-exclude=".shared-card-title,.resume-card-title,.file-name,.fname"></script>
+  </head>
+  <body>
+    [[headers]]
+
+    <nav id="content" tabindex="-1" class="kb-tabs" aria-label="Modes de l’assistant">
+      <button type="button" id="kb-chat" aria-pressed="true">Conversation</button>
+      <button type="button" id="kb-open" aria-pressed="false">Ma base documentaire</button>
+    </nav>
+    <main class="ia-page" id="kb-conversation"><div id="ia-root"></div></main>
+    <main id="kb-page" hidden>
+      <header class="kb-hero">
+        <div class="kb-hero-text">
+          <p class="kb-eyebrow">Assistant documentaire privé</p>
+          <h1>Ma base documentaire</h1>
+          <p class="kb-lead">Un assistant qui répond uniquement à partir de vos documents, sur notre serveur en Nouvelle-Calédonie. Interrogez-le ici ou depuis vos propres applications.</p>
+        </div>
+        <ul class="kb-stats" aria-label="Résumé">
+          <li><strong id="kb-stat-docs">–</strong><span>documents</span></li>
+          <li><strong id="kb-stat-keys">–</strong><span>clés actives</span></li>
+          <li><a id="kb-folder-link" href="/cloud" class="kb-folder-chip"><span class="kb-folder-icon" aria-hidden="true">✦</span>Dossier RAG du cloud</a></li>
+        </ul>
+      </header>
+      <nav class="kb-views" aria-label="Sections de la base">
+        <a href="#rag" id="kb-v-ask" data-view="ask">Interroger</a>
+        <a href="#sources" id="kb-v-sources" data-view="sources">Sources</a>
+        <a href="#api" id="kb-v-api" data-view="api">API</a>
+      </nav>
+      <p id="kb-status" role="status"></p>
+      <div class="kb-grid">
+        <section class="kb-card kb-question-card" aria-labelledby="kb-ask-title">
+          <h2 id="kb-ask-title">Interroger ma base</h2>
+          <p class="kb-hint">Posez une question sur vos documents. Les passages utilisés accompagnent la réponse.</p>
+          <form id="kb-ask"><label for="kb-question">Votre question</label>
+            <textarea id="kb-question" required maxlength="2000" rows="3" placeholder="Que disent mes documents sur…"></textarea>
+            <button type="submit">Poser la question</button>
+          </form>
+          <div id="kb-suggest" class="kb-suggest" aria-label="Exemples de questions"></div>
+          <section id="kb-result" hidden><h3>Réponse</h3><p id="kb-answer" data-no-i18n></p><p id="kb-mode" class="kb-hint" hidden>La recherche par le sens n’était pas prête : cette réponse s’appuie surtout sur les mots de votre question.</p><div id="kb-sources" data-no-i18n></div></section>
+          <details id="kb-history-box" class="kb-history" hidden><summary>Questions précédentes <span id="kb-history-count"></span></summary><ol id="kb-history" data-no-i18n></ol></details>
+        </section>
+        <section class="kb-card kb-library" aria-labelledby="kb-library-title">
+          <h2 id="kb-library-title">Mes sources <span id="kb-count"></span></h2>
+          <p class="kb-cloud-note"><span class="kb-folder-icon" aria-hidden="true">✦</span><span>Vos documents sont rangés dans le dossier <strong>RAG</strong> de votre cloud Déposez-y vos textes, PDF, documents Word, tableurs ou présentations : l’assistant les lit aussitôt. Le reste de votre cloud n’est jamais lu.</span></p>
+          <div class="kb-meter" aria-live="polite"><div class="kb-meter-row"><span>Capacité utilisée</span><span id="kb-meter-text"></span></div><div class="kb-meter-bar"><span id="kb-meter-fill"></span></div></div>
+          <div id="kb-index" class="kb-index" hidden><div class="kb-meter-row"><span>Préparation de la recherche par le sens</span><span id="kb-index-text"></span></div><progress id="kb-index-bar" aria-label="Préparation de la recherche par le sens"></progress><p class="kb-hint">Vous pouvez déjà poser vos questions.</p></div>
+          <ul id="kb-overview" class="kb-overview" data-no-i18n></ul>
+          <div id="kb-empty" class="kb-empty" hidden><strong>Votre base est vide.</strong> Déposez un premier document dans le dossier RAG de votre cloud, ou ajoutez-en un ci-dessous.</div>
+          <p id="kb-skipped" class="kb-hint" hidden></p>
+          <details id="kb-settings"><summary>Gérer les documents et les consignes</summary>
+            <form id="kb-form">
+              <div class="kb-actions"><button type="button" id="kb-cloud">Depuis mon cloud</button><button type="button" id="kb-local">Depuis mon PC</button><button type="button" id="kb-add">Saisir un texte</button></div>
+              <input hidden id="kb-file" type="file" accept=".txt,.md">
+              <small>Import ici : .txt ou .md · dans le dossier RAG : aussi PDF, Word, Excel, CSV, PowerPoint · 200 documents et 180 000 caractères au total.</small>
+              <div id="kb-docs"></div>
+              <label for="kb-instructions">Consignes personnelles</label>
+              <textarea id="kb-instructions" maxlength="4000" rows="3" placeholder="Ex. Réponds en citant les procédures applicables."></textarea>
+              <small id="kb-save-state" role="status"></small><button type="submit">Enregistrer la base</button>
+            </form>
+          </details>
+        </section>
+      </div>
+      <section class="kb-card kb-api" id="kb-api-card" aria-labelledby="kb-api-title">
+        <h2 id="kb-api-title">Utiliser ma base depuis une autre application</h2>
+        <p class="kb-hint">Créez une clé d’API pour interroger cette base depuis votre site, un bot ou un script. La clé donne seulement le droit de poser des questions à cette base : elle n’ouvre ni votre cloud, ni vos messages, ni vos réglages.</p>
+        <div class="kb-api-grid">
+          <div>
+            <h3>Adresse de l’API</h3>
+            <div class="kb-copyline"><code id="kb-endpoint" data-no-i18n></code><button type="button" id="kb-copy-endpoint">Copier</button></div>
+            <p class="kb-hint">Méthode <code>POST</code>, en-tête <code>Authorization: Bearer &lt;clé&gt;</code>, corps JSON <code>{"question": "…"}</code>. La réponse contient <code>answer</code> et <code>sources</code>.</p>
+            <ul class="kb-security" aria-label="Protection des clés">
+              <li><b>Clé à usage unique</b> affichée une seule fois, jamais conservée en clair (empreinte seule).</li>
+              <li><b>Portée limitée</b> à cette base : ni cloud, ni messages, ni compte.</li>
+              <li><b>Expiration automatique</b> et révocation en un clic.</li>
+              <li><b>Anti-abus</b> : quota quotidien, débit limité, blocage des essais de clés invalides.</li>
+              <li><b>Souveraineté</b> : le texte reste sur notre serveur en Nouvelle-Calédonie, traité par un modèle local.</li>
+            </ul>
+            <ul class="kb-limits">
+              <li><span id="kb-daily">200</span> questions par jour et par clé</li>
+              <li>6 questions par minute au maximum</li>
+              <li>Réponses tirées de la base enregistrée, avec le modèle local du serveur</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Mes clés <span id="kb-key-count"></span></h3>
+            <form id="kb-key-form">
+              <div class="kb-key-fields">
+                <label for="kb-key-name">Nom de la clé<input type="text" id="kb-key-name" maxlength="60" required placeholder="Ex. Site de l’association"></label>
+                <label for="kb-key-days">Valable<select id="kb-key-days"><option value="30">30 jours</option><option value="90" selected>90 jours</option><option value="365">1 an</option></select></label>
+              </div>
+              <button type="submit">Générer une clé</button>
+            </form>
+            <div id="kb-new-key" hidden role="alert">
+              <strong>Copiez cette clé maintenant.</strong> Elle ne sera plus jamais affichée.
+              <div class="kb-copyline"><code id="kb-new-secret" data-no-i18n></code><button type="button" id="kb-copy-secret">Copier</button></div>
+              <button type="button" id="kb-hide-key">J’ai copié la clé</button>
+            </div>
+            <ul id="kb-keys" aria-live="polite"></ul>
+          </div>
+        </div>
+        <details class="kb-examples"><summary>Exemples de code</summary>
+          <div class="kb-ex-tabs" role="tablist" aria-label="Langage">
+            <button type="button" role="tab" data-ex="curl" aria-selected="true">curl</button>
+            <button type="button" role="tab" data-ex="js" aria-selected="false">JavaScript</button>
+            <button type="button" role="tab" data-ex="py" aria-selected="false">Python</button>
+          </div>
+          <pre id="kb-example" data-no-i18n tabindex="0"></pre>
+          <button type="button" id="kb-copy-example">Copier l’exemple</button>
+        </details>
+        <p class="kb-warn">Gardez la clé secrète : utilisez-la depuis votre serveur, jamais dans le code d’une page web publique. Si elle a fuité, révoquez-la et créez-en une autre.</p>
+      </section>
+      <dialog id="kb-picker" aria-labelledby="kb-picker-title"><header><h2 id="kb-picker-title">Importer depuis mon cloud</h2><button id="kb-close" type="button" aria-label="Fermer" title="Fermer">Fermer</button></header><nav id="kb-path" data-no-i18n aria-label="Chemin dans le cloud"></nav><div id="kb-list" aria-live="polite"></div></dialog>
+    </main>
+    <script type="module" src="/ai/knowledge.js?v=13"></script>
+    <script src="/ai/ai-panel.js?v=60"></script>
+    <script type="module" src="/ai/ia-page.js?v=3"></script>
+  </body>
+</html>
