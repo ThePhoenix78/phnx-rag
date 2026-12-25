@@ -5,15 +5,19 @@
   python rag.py chercher   --dossier DOCS "question"   passages trouvés (aucun modèle de discussion nécessaire)
   python rag.py demander   --dossier DOCS "question"   réponse rédigée, avec ses sources
   python rag.py serveur    --dossier DOCS [--port 8765]  API HTTP locale + préparation automatique
+  python rag.py compte     --dossier DOCS ajouter NOM --acces "RH,Contrats" [--ecrire]   compte limité à des sous-dossiers
+  python rag.py compte     --dossier DOCS liste | retirer NOM
+  python rag.py evaluer    --dossier DOCS --questions q.json [--reponses]   mesure la recherche sur vos propres questions
 
-L'OCR et la recherche par le sens sont facultatifs et indépendants : sans leur modèle, ou avec --sans-ocr et --sans-vecteurs, le reste marche.
+OCR, recherche par le sens et second tri sont facultatifs : sans leur modèle, ou avec --sans-ocr, --sans-vecteurs, --sans-tri, le reste marche.
 
-Réglages (variables d'environnement) : RAG_MODELE, RAG_LLAMA, RAG_OCR_MODELE, RAG_OCR_MMPROJ, RAG_OCR_LLAMA, RAG_OCR_CARTE, RAG_LLM_URL,
+Réglages (variables d'environnement) : RAG_MODELE, RAG_LLAMA, RAG_TRI, RAG_TRI_CARTE, RAG_OCR_MODELE, RAG_OCR_MMPROJ, RAG_OCR_LLAMA, RAG_OCR_CARTE, RAG_LLM_URL,
 RAG_LLM_MODELE, RAG_JETON. Voir LISEZMOI.md."""
 import argparse
 import asyncio
 import importlib.util
 import os
+import re
 import secrets
 import shutil
 import sys
@@ -27,6 +31,9 @@ sys.path[:0] = [str(ICI), str(ICI / "chat_service")]
 
 def reglages():
     os.environ["CHAT_RAG_MODEL"] = os.environ.get("RAG_MODELE") or str(ICI / "modeles" / "bge-m3-q8_0.gguf")
+    os.environ["CHAT_RAG_TRI"] = os.environ.get("RAG_TRI") or str(ICI / "modeles" / "bge-reranker-v2-m3-Q8_0.gguf")
+    os.environ["CHAT_RAG_CARTE"] = os.environ.get("RAG_TRI_CARTE") or "auto"
+    os.environ.setdefault("CHAT_RAG_VERROU_GPU", "")
     exe = os.environ.get("RAG_LLAMA") or shutil.which("llama-server") or ""
     if not exe:
         exe = next((str(p) for p in (ICI / "llama.cpp").rglob("llama-server*") if p.suffix in ("", ".exe")), "") if (ICI / "llama.cpp").is_dir() else ""
@@ -44,9 +51,29 @@ def sens_pret():
     return all(os.path.isfile(os.environ[k]) for k in ("CHAT_RAG_MODEL", "CHAT_RAG_LLAMA"))
 
 
+def tri_pret():
+    return sens_pret() and os.path.isfile(os.environ["CHAT_RAG_TRI"])
+
+
+def lecture():
+    """Protection utilisée pour ouvrir les documents : (possible, explication)."""
+    if os.name == "nt":
+        return True, "processus séparé, mémoire bornée"
+    import lecture_simple
+    if lecture_simple.installer():
+        return True, "processus séparé, sans prison Landlock : n'y mettez que des documents de confiance"
+    import tempfile, doc_lecture
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "a.txt"); open(p, "w").write("essai")
+        try:
+            doc_lecture.lire_isole(p); return True, "processus séparé, sans accès au disque ni au réseau (Landlock)"
+        except doc_lecture.Illisible:
+            return False, "ce système n'a pas Landlock (Linux 6.2 ou plus) ; RAG_LECTURE_SIMPLE=1 l'accepte sans, pour des documents de confiance"
+
+
 def verifier():
     exe = reglages(); ok = True
-    print("Python %s" % sys.version.split()[0])
+    print("Python %s, %s" % (sys.version.split()[0], sys.platform))
     for m in ("numpy", "httpx", "fastapi", "uvicorn", "cryptography", "docx", "openpyxl", "pptx", "lxml", "pypdfium2", "pypdf", "pikepdf", "reportlab", "PIL"):
         if importlib.util.find_spec(m) is None:
             ok = False; print("  MANQUE  module %s (pip install -r requirements.txt)" % m)
@@ -54,16 +81,26 @@ def verifier():
     def ligne(present, quoi, sinon):
         print("  %s %s" % ("ok     " if present else "ABSENT ", quoi + ("" if present else " : " + sinon)))
     ligne(ok, "lecture des documents et recherche par mots", "pip install -r requirements.txt")
+    if ok:
+        possible, comment = lecture(); ok = ok and possible
+        ligne(possible, "protection à la lecture" + (" (%s)" % comment if possible else ""), comment)
     ligne(sens_pret(), "recherche par le sens", "il manque " + " et ".join(n for n, k in (("BGE-M3", "CHAT_RAG_MODEL"), ("llama-server", "CHAT_RAG_LLAMA")) if not os.path.isfile(os.environ[k])) + " ; la recherche par mots reste active")
+    import rag_vector as V
+    ligne(tri_pret(), "second tri des passages" + (" (%s)" % ("carte graphique" if V.carte() else "processeur, plus lent") if tri_pret() else ""), "il manque bge-reranker-v2-m3 (et BGE-M3) ; la recherche marche sans, un peu moins bien classée")
     ligne(O.disponible(), "OCR des pages scannées" + (" (%s)" % ("carte graphique" if O.carte() else "processeur") if O.disponible() else ""), "il manque " + ", ".join(O.manque()) + " ; ces pages sont signalées comme non lues")
     return 0 if ok else 1
 
 
-def ouvrir(dossier, ocr=True, vecteurs=True, lire_scans=True):
+def ouvrir(dossier, ocr=True, vecteurs=True, lire_scans=True, tri=True):
     """`lire_scans` : faux pour une simple question, qui ne doit pas attendre des minutes d'OCR."""
     reglages()
     import ai_knowledge as K, ocr_local as O, rag_ocr as R, rag_vector as V
     from drive import FolderStore
+    from droits import Droits
+    import lecture_simple
+    lecture_simple.installer()
+    if not tri:
+        os.environ["PHNX_RAG_TRI"] = "0"
     if not vecteurs or not sens_pret():
         os.environ["PHNX_RAG_VECTORS"] = "0"
     externe = bool(os.environ.get("CHAT_OCR_URL"))                          # service OCR de Phnx déjà installé ailleurs
@@ -75,7 +112,7 @@ def ouvrir(dossier, ocr=True, vecteurs=True, lire_scans=True):
         R.queue = lambda *a, **k: {"state": "error", "error": pourquoi}
     prive = Path(dossier).resolve() / ".rag"; prive.mkdir(exist_ok=True)
     V.DEPART = 0
-    s = FolderStore(dossier, prive); return K, V, s, K.Library(prive, threading.RLock(), s)
+    s = FolderStore(dossier, prive, Droits(prive, dossier)); return K, V, s, K.Library(prive, threading.RLock(), s)
 
 
 def preparer(K, V, lib):
@@ -97,6 +134,10 @@ def preparer(K, V, lib):
     return base
 
 
+def ou(p):
+    return ", ".join(x for x in (p["title"], p["lieu"] or "passage %d" % p["passage"], p["section"]) if x)
+
+
 def modele():
     return os.environ.get("RAG_LLM_MODELE") or "local"
 
@@ -107,23 +148,36 @@ def llm():
 
 def serveur(K, V, store, lib, port):
     import uvicorn
-    from fastapi import FastAPI, Header, HTTPException
+    from fastapi import FastAPI, Header, HTTPException, Request
     jeton = os.environ.get("RAG_JETON") or secrets.token_urlsafe(24)
     if len(jeton) < 16:
         raise SystemExit("RAG_JETON : 16 caractères au moins.")
     if not os.environ.get("RAG_JETON"):
         print("Jeton de cette session : " + jeton, file=sys.stderr)
 
-    def membre(authorization: str = Header("")):
-        if not secrets.compare_digest(authorization.encode(), ("Bearer " + jeton).encode()):
-            raise HTTPException(401, "En-tête requis : Authorization: Bearer <jeton>")
-        return {"username": "local"}
+    refus = K.RateLimiter(rate=0.5, burst=20)
+
+    def membre(request: Request, authorization: str = Header("")):
+        donne = authorization[7:].strip()[:200] if authorization.lower().startswith("bearer ") else ""
+        user = "local" if secrets.compare_digest(donne.encode(), jeton.encode()) else store.droits.compte(donne) if donne else None
+        if user is None:
+            raise HTTPException(*((401, "En-tête requis : Authorization: Bearer <jeton>") if refus.allow("refus") else (429, "Trop de jetons refusés, patientez.")))
+        if user != "local" and request.method == "PUT" and not store.droits.lire()[user].get("ecrire"):
+            raise HTTPException(403, "Ce compte peut lire les documents, pas les modifier.")
+        return {"username": user}
     app = FastAPI(title="RAG", docs_url=None, redoc_url=None, openapi_url=None); debit = K.RateLimiter(rate=1, burst=20)
 
     def frein(user):
         if not debit.allow(user["username"]):
             raise HTTPException(429, "Trop de demandes, patientez un instant.")
-    cles = K.KeyStore(lib.folder, lib.lock)
+
+    class Cles(K.KeyStore):
+        def use(self, secret):
+            user = super().use(secret)
+            if user != "local" and user not in store.droits.lire():
+                raise HTTPException(401, "Clé d'API invalide ou révoquée.")            # compte retiré : ses clés aussi
+            return user
+    cles = Cles(lib.folder, lib.lock)
     app.include_router(K.router(membre, lib, frein, modele, llm(), store, cles))
     app.include_router(K.public_router(lib, cles, modele, llm()), prefix="/rag")
     store.surveiller(); store._signale()
@@ -131,35 +185,100 @@ def serveur(K, V, store, lib, port):
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
 
 
+def compte(a, dossier):
+    from droits import Droits
+    prive = Path(dossier).resolve() / ".rag"; prive.mkdir(exist_ok=True); d = Droits(prive, dossier)
+    reglages()
+    import ai_knowledge as K
+
+    def oublier(nom):
+        """Un compte recréé sous le même nom ne retrouve ni les clés, ni les consignes de l'ancien."""
+        lib = K.Library(prive, threading.RLock()); lib.path(nom).unlink(missing_ok=True); cles = K.KeyStore(prive, lib.lock)
+        for k in cles.list(nom):
+            cles.revoke(nom, k["id"])
+    try:
+        nom = (a.nom or "").strip().lower()
+        if a.question in ("ajouter", "retirer") and nom and nom != "local" and (a.question == "retirer" or nom not in d.lire()):
+            oublier(nom)
+        if a.question == "ajouter" and a.nom:
+            j = d.ajouter(a.nom, (a.acces or "").split(","), a.ecrire); print("Compte %s prêt. Jeton, montré une seule fois :\n%s" % (a.nom.lower(), j))
+        elif a.question == "retirer" and a.nom:
+            d.retirer(a.nom); print("Compte %s retiré, ses jetons et ses clés ne marchent plus." % a.nom.lower())
+        else:
+            for u, x in sorted(d.lire().items()):
+                print("%s : %s%s" % (u, ", ".join(x["dossiers"]), " (peut modifier)" if x.get("ecrire") else " (lecture)"))
+    except ValueError as e:
+        print(e, file=sys.stderr); return 2
+    return 0
+
+
+def evaluer(K, lib, base, fichier, reponses):
+    """Questions : [{"q": "...", "preuves": [["fichier.pdf", "extrait exact"], ...]}]. Une preuve est trouvée si l'extrait est dans un passage rendu.
+    « && » sépare plusieurs morceaux à trouver dans le même passage. Une question sans preuve attend « preuves insuffisantes »."""
+    import json, rag_plan
+    N = lambda t: " ".join(re.sub(r"[|\t;]", " ", t).split()).lower()
+    a, lignes, refus = lambda s, e: s["title"] == e[0] and all(N(m) in N(s["section"] + "\n" + s["text"]) for m in e[1].split("&&")), [], []
+    for q in json.loads(Path(fichier).read_text(encoding="utf-8")):
+        t = time.time(); preuves = q.get("preuves") or []
+        if reponses:
+            r = asyncio.run(K.respond(lib, modele, llm(), "local", q["q"])); s = r["sources"]
+            if not preuves:
+                refus.append(not r["enough"])
+        else:
+            s = K.search(lib, "local", base, rag_plan.plan(q["q"]))[0]
+        t = time.time() - t
+        if preuves:
+            ok = [any(a(x, e) for x in s) for e in preuves]; bons = [any(a(x, e) for e in preuves) for x in s]
+            lignes.append((sum(ok) / len(ok), sum(bons) / max(1, len(bons)), 1 / (bons.index(True) + 1) if True in bons else 0, t))
+            if not all(ok):
+                print("  manque : " + q["q"])
+    n = max(1, len(lignes)); ds = sorted(x[3] for x in lignes) or [0]
+    print("%d question(s)\nrappel %.3f (part des preuves trouvées)\nprécision %.3f (part de passages utiles)\nMRR %.3f (1 = bon passage en tête)\ntemps médian %.1f s, pire %.1f s"
+          % (len(lignes), sum(x[0] for x in lignes) / n, sum(x[1] for x in lignes) / n, sum(x[2] for x in lignes) / n, ds[len(ds) // 2], ds[-1]))
+    if refus:
+        print("sans preuve : %d refus sur %d" % (sum(refus), len(refus)))
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("action", choices=["verifier", "preparer", "chercher", "demander", "serveur"]); a.add_argument("question", nargs="?")
+    a.add_argument("action", choices=["verifier", "preparer", "chercher", "demander", "serveur", "compte", "evaluer"]); a.add_argument("question", nargs="?"); a.add_argument("nom", nargs="?")
+    a.add_argument("--acces"); a.add_argument("--ecrire", action="store_true"); a.add_argument("--questions"); a.add_argument("--reponses", action="store_true"); a.add_argument("--sans-tri", action="store_true")
     a.add_argument("--dossier"); a.add_argument("--port", type=int, default=8765)
-    a.add_argument("--sans-ocr", action="store_true"); a.add_argument("--sans-vecteurs", action="store_true"); x = a.parse_args()
+    a.add_argument("--sans-ocr", action="store_true"); a.add_argument("--sans-vecteurs", action="store_true"); x = a.parse_intermixed_args()
     for f in (sys.stdout, sys.stderr):
         f.reconfigure(encoding="utf-8", errors="replace")
     if x.action == "verifier":
         return verifier()
-    if not x.dossier or x.action in ("chercher", "demander") and not x.question:
-        a.error("--dossier est requis, et une question pour chercher ou demander")
-    K, V, store, lib = ouvrir(x.dossier, not x.sans_ocr, not x.sans_vecteurs, x.action in ("preparer", "serveur"))
+    if not x.dossier or x.action in ("chercher", "demander") and not x.question or x.action == "evaluer" and not x.questions:
+        a.error("--dossier est requis, et une question pour chercher ou demander, ou --questions pour evaluer")
+    if x.action == "compte":
+        return compte(x, x.dossier)
+    K, V, store, lib = ouvrir(x.dossier, not x.sans_ocr, not x.sans_vecteurs, x.action in ("preparer", "serveur"), not x.sans_tri)
     import ocr_local as O
     try:
         if x.action == "serveur":
             return serveur(K, V, store, lib, x.port)
         base = preparer(K, V, lib)
         if x.action == "chercher":
-            trouves, mode = K.search(lib, "local", base, x.question); print("Recherche : " + mode)
+            import rag_plan
+            trouves, mode, _ = K.search(lib, "local", base, rag_plan.plan(x.question)); print("Recherche : " + mode)
             for i, p in enumerate(trouves, 1):
-                print("\n[%d] %s, passage %d\n%s" % (i, p["title"], p["passage"], p["text"]))
+                print("\n[%d] %s\n%s" % (i, ou(p), p["text"]))
+        elif x.action == "evaluer":
+            evaluer(K, lib, base, x.questions, x.reponses)
         elif x.action == "demander":
             try:
                 r = asyncio.run(K.respond(lib, modele, llm(), "local", x.question))
             except K.HTTPException as e:
                 print("Réponse impossible : %s\nAdresse du modèle : %s (RAG_LLM_URL)" % (e.detail, llm()), file=sys.stderr); return 2
-            print(r["answer"]); print("\nSources :"); [print("  [%d] %s, passage %d" % (i, s["title"], s["passage"])) for i, s in enumerate(r["sources"], 1)]
+            print(r["answer"]); c = r["check"]
+            if not r["enough"]:
+                print("\nAttention : vos documents ne suffisent pas pour répondre avec certitude.")
+            if c["nombres"] or c["inconnues"]:
+                print("\nÀ vérifier, absent des passages : " + ", ".join(c["nombres"] + ["[%d]" % i for i in c["inconnues"]]))
+            print("\nSources :"); [print("  [%d] %s" % (i, ou(s))) for i, s in enumerate(r["sources"], 1)]
     finally:
-        V.MOTEUR.arreter(); O.MOTEUR.arreter()
+        V.MOTEUR.arreter(); V.TRIEUR.arreter(); O.MOTEUR.arreter()
     return 0
 
 

@@ -27,7 +27,7 @@ def _lu(path, name):
         sys.path.insert(0, root)
     import doc_lecture
     try:
-        return doc_lecture.OUVRIER.lire(str(path), name)
+        return (doc_lecture.OUVRIER.lire if os.name == "nt" else doc_lecture.lire_isole)(str(path), name)
     except doc_lecture.Illisible as e:
         raise Unreadable(str(e)) from None
 
@@ -35,8 +35,16 @@ def _lu(path, name):
 def texte(path, name):
     r = _lu(path, name)
     import doc_lecture
-    if r["format"] == "pdf":              # pages à plat : la base repère un scan à son absence de texte
-        return "\n".join(b[1] for b in r["blocs"] if b[2] in ("page", "champ") and not doc_lecture._illisible(b[1]))
+    if r["format"] == "pdf":              # chaque page annoncée, pour citer la page ; rien du tout pour un scan sans texte
+        out, page = [], None
+        for lieu, t, genre, _ in r["blocs"]:
+            if genre in ("page", "champ") and t.strip() and not doc_lecture._illisible(t):
+                n = lieu.split("/")[0].partition(":")[2]
+                if n != page:
+                    page = n
+                    out.append("=== Page %s ===" % n)
+                out.append(t)
+        return "\n".join(out)
     t = doc_lecture.rendre(r)
     return doc_lecture.entete(r) + t if t.strip() else ""         # ce qui n'est pas lu est dit aussi dans la base
 

@@ -1,36 +1,50 @@
 # Moteur RAG de Phnx
-Version 2 du 24/12/2026 : lecture des pages scannées (OCR) incluse. Il répond à des questions à partir de vos documents, en local, avec deux recherches : par le sens et par mots.
+Version 3 du 25/12/2026. Il répond à des questions à partir de vos documents, en local : recherche par le sens et par mots, second tri des passages, réponse avec ses sources.
+
+**Nouveau** : second tri, découpage qui suit les titres et les tableaux, plusieurs recherches pour une question complexe, page et section citées, nombres vérifiés, refus clair quand les documents ne suffisent pas, comptes avec droits par dossier, outil de mesure, Linux.
 **Aucun modèle d'IA n'est inclus** : voir « Modèles à récupérer ».
 
 ## Démarrage
-Python 3.11 ou plus, 64 bits (essayé sous Windows, Python 3.12).
+Python 3.11 ou plus, 64 bits. Essayé sous Windows 10 et Ubuntu 24.04, Python 3.12.
+
+Windows :
 ```
 python -m venv venv
 venv\Scripts\python -m pip install -r requirements.txt
 venv\Scripts\python rag.py verifier
-venv\Scripts\python rag.py chercher --dossier C:\MesDocuments "Comment rompre le bail ?"
+venv\Scripts\python rag.py chercher --dossier exemple/docs "Quel est le prix 2025 de ART-2012 ?"
+```
+Linux et macOS :
+```
+python3 -m venv venv
+venv/bin/python -m pip install -r requirements.txt
+venv/bin/python rag.py verifier
 ```
 
 ## Avec ou sans modèles
-L'OCR et la recherche par le sens sont facultatifs et indépendants. `python rag.py verifier` dit ce qui est actif.
+L'OCR, la recherche par le sens et le second tri sont facultatifs. `python rag.py verifier` dit ce qui est actif.
 
 | | Sans OCR | Avec OCR |
 |---|---|---|
 | **Sans BGE-M3** | texte des documents, recherche par mots | + pages scannées, recherche par mots |
 | **Avec BGE-M3** | recherche par le sens et par mots | tout |
 
+Le second tri (bge-reranker-v2-m3) s'ajoute à BGE-M3 : les meilleurs passages arrivent en tête, au prix de 2 à 5 secondes par question.
+
 Sans OCR, les pages scannées sont signalées, avec leur numéro. Rien n'est bloqué : les autres pages du même PDF sont lues.
-Un modèle ajouté plus tard est pris en compte au lancement suivant. `--sans-ocr` et `--sans-vecteurs` coupent l'un ou l'autre, même installé.
+Un modèle ajouté plus tard est pris en compte au lancement suivant. `--sans-ocr`, `--sans-vecteurs` et `--sans-tri` coupent l'un ou l'autre, même installé.
 
 ## Modèles à récupérer
 | Quoi | Rôle | Où le mettre |
 |---|---|---|
 | `bge-m3-q8_0.gguf` (635 Mo, licence MIT), huggingface.co/ggml-org/bge-m3-Q8_0-GGUF | recherche par le sens, sur processeur | `modeles/`, ou `RAG_MODELE=chemin` |
-| `llama-server` (llama.cpp, licence MIT), github.com/ggml-org/llama.cpp, version processeur suffisante, version CUDA pour un OCR plus rapide (essayé avec b13665) | fait tourner BGE-M3 et l'OCR | `llama.cpp/`, dans le PATH, ou `RAG_LLAMA=chemin` |
+| `bge-reranker-v2-m3-Q8_0.gguf` (636 Mo, licence Apache 2.0), huggingface.co/gpustack/bge-reranker-v2-m3-GGUF | second tri, sur une carte NVIDIA avec 2 Go libres, sinon processeur | `modeles/`, ou `RAG_TRI=chemin` ; `RAG_TRI_CARTE=processeur` pour ne jamais utiliser la carte |
+| `llama-server` (llama.cpp, licence MIT), github.com/ggml-org/llama.cpp, version processeur suffisante, version CUDA pour un OCR plus rapide (essayé avec b13665) | fait tourner BGE-M3, le second tri et l'OCR | `llama.cpp/`, dans le PATH, ou `RAG_LLAMA=chemin` |
 | `Unlimited-OCR-Q6_K.gguf` (2,6 Go) et `mmproj-Unlimited-OCR-F16.gguf` (0,8 Go), huggingface.co/sahilchachra/Unlimited-OCR-GGUF, conversion du modèle Unlimited-OCR de Baidu (licence MIT) | lit les pages scannées | `modeles/`, ou `RAG_OCR_MODELE` et `RAG_OCR_MMPROJ` |
 | Un modèle de discussion au choix, servi par une API compatible OpenAI sur la même machine | rédige la réponse (`demander`) | `RAG_LLM_URL` (défaut `http://127.0.0.1:8080/v1`) et `RAG_LLM_MODELE` |
 
 Empreinte SHA-256 attendue de BGE-M3 : `aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173`.
+Pour le second tri : `a43c7c9b11a4c1517e5bf95151960e1621d1b72f7a493364b01e386cf1aaa1d3`.
 Pour l'OCR : `a9994800e005190197a4cc5c0b54a88db5c6aba6f6dca48a27992ea2e1c0b3b3` (modèle) et `4f28c295e1fcf67a97488e356f2b4372da4702b77fdfad0fa138b5821325743c` (mmproj).
 Phnx utilise Qwen4-35B pour rédiger. L'adresse du modèle doit être locale : le moteur refuse d'envoyer vos documents ailleurs.
 
@@ -42,12 +56,24 @@ Phnx utilise Qwen4-35B pour rédiger. L'adresse du modèle doit être locale : l
 | `chercher --dossier D "question"` | affiche les passages trouvés, sans modèle de discussion |
 | `demander --dossier D "question"` | réponse rédigée, avec ses sources |
 | `serveur --dossier D [--port 8765]` | API HTTP sur cette machine, préparation automatique quand le dossier change |
+| `compte --dossier D ajouter NOM --acces "RH,Contrats" [--ecrire]` | compte limité à des sous-dossiers ; `liste`, `retirer NOM` |
+| `evaluer --dossier D --questions q.json [--reponses]` | mesure la recherche sur vos questions ; `--reponses` ajoute le modèle de discussion |
 
 L'API demande `Authorization: Bearer <jeton>`. Le jeton est affiché au lancement, ou fixé par `RAG_JETON`.
 ```
 curl -H "Authorization: Bearer JETON" http://127.0.0.1:8765/knowledge
 curl -X POST -H "Authorization: Bearer JETON" -d "{\"question\": \"Quel est le loyer ?\"}" http://127.0.0.1:8765/knowledge/ask
 ```
+
+## Plusieurs utilisateurs
+```
+python rag.py compte --dossier D ajouter marie --acces "RH,Contrats/2026"
+```
+- Le jeton s'affiche une seule fois. Seule son empreinte est gardée, dans `.rag/utilisateurs.json`.
+- Marie ne trouve, ne lit et ne cite que ces dossiers et leurs sous-dossiers. Sans `--ecrire`, elle ne modifie rien.
+- Un droit retiré l'est à la demande suivante, sans redémarrer. Ajouter un compte existant change ses droits et son jeton.
+- Les vecteurs, les consignes et les clés d'API sont séparés par compte. Un document vu par deux comptes est donc préparé deux fois.
+- Le jeton du serveur (`RAG_JETON`) voit tout : ne le partagez pas. Toute personne qui a accès au disque voit aussi les fichiers.
 
 ## Formats
 `.txt .md .csv .pdf .docx .xlsx .xlsm .pptx`. Anciens `.doc` : il faut le service LibreOffice de Phnx, non inclus ; ils sont signalés comme non lus.
@@ -65,17 +91,23 @@ Limites : 200 documents, 50 Mo par fichier, 1,5 million de caractères au total.
 | Dossier ou fichier | Contenu |
 |---|---|
 | `rag.py` | commande et serveur autonomes |
-| `chat_service/ai_knowledge.py`, `rag_vector.py`, `rag_extract.py`, `rag_ocr.py`, `lo_convert.py`, `jsonstore.py`, `doc_lecture.py`, `pdf_engine.py`, `media_conversion.py`, `analysis_jail.py` | le moteur en service sur Phnx. Une seule ligne change : `doc_lecture.py` accepte un « venv » Windows |
+| `chat_service/ai_knowledge.py`, `rag_vector.py`, `rag_plan.py`, `rag_extract.py`, `rag_ocr.py`, `lo_convert.py`, `jsonstore.py`, `doc_lecture.py`, `pdf_engine.py`, `media_conversion.py`, `analysis_jail.py` | le moteur en service sur Phnx. Deux adaptations : `doc_lecture.py` accepte un « venv » Windows, `media_conversion.py` arrête les moteurs avec le programme hors de Windows |
 | `chat_service/ocr_qualite.py` | contrôle de qualité de l'OCR, identique à celui du service OCR de Phnx |
 | `chat_service/ocr_local.py` | OCR sans service à installer, écrit pour cette version |
+| `chat_service/droits.py`, `chat_service/lecture_simple.py` | comptes et droits ; lecture sans Landlock |
 | `chat_service/drive.py`, `chat_service/security.py`, `feature_usage.py` | remplacements écrits pour cette version : un dossier du disque au lieu du Cloud, pas de quota |
 | `interface-phnx/` | la page /ia de Phnx, pour référence : elle a besoin du site |
-| `essais/` | `python -X utf8 essais/test_autonome.py` se lance seul (`--reel` : avec BGE-M3) ; les autres demandent Phnx complet |
+| `essais/` | `python -X utf8 essais/test_autonome.py` et `essais/test_droits.py` se lancent seuls (`test_autonome.py --reel` : avec les modèles) ; les autres demandent Phnx complet |
+| `exemple/` | 32 documents inventés et 90 questions pour `evaluer` |
 | `documentation/` | dossiers de conception et mesures |
 
 Le moteur crée un dossier caché `.rag` dans vos documents : vecteurs, réglages, corbeille. Le supprimer remet tout à zéro, sans toucher aux documents.
 
 ## Limites de cette version
-- Un seul utilisateur. Le serveur n'écoute que sur 127.0.0.1 : ne l'ouvrez pas tel quel sur Internet.
-- Hors de Windows, la limite de mémoire du moteur de vecteurs n'est pas appliquée. Linux et macOS n'ont pas été essayés.
+- Le serveur n'écoute que sur 127.0.0.1. Pour d'autres machines, placez devant lui un serveur web avec HTTPS.
+- Linux : essayé sur processeur, avec BGE-M3 et le second tri. L'OCR et les cartes graphiques n'y ont pas été essayés.
+- macOS : prévu, **jamais essayé**. La lecture des documents y est moins isolée : n'y mettez que des documents de confiance.
+- Linux : il faut Landlock (noyau 6.2 ou plus) pour isoler la lecture. Sinon, `RAG_LECTURE_SIMPLE=1` l'accepte sans.
+- Hors de Windows, la limite de mémoire des moteurs n'est pas appliquée.
+- Python 3.12.3 et proches : la version 2 refusait `chercher --dossier D "question"` ; corrigé ici.
 - Le code de Phnx n'a pas de licence déclarée : décidez-en avant de le redistribuer. Les bibliothèques gardent la leur.

@@ -1,4 +1,5 @@
-"""Adaptateur autonome : un simple dossier du disque remplace le Cloud de Phnx. Un seul utilisateur.
+"""Adaptateur autonome : un simple dossier du disque remplace le Cloud de Phnx.
+Compte « local » : tout le dossier. Autres comptes (droits.py) : seulement leurs sous-dossiers, relus à chaque appel.
 Remplacez cette classe pour brancher le moteur sur un autre stockage : ce sont les seules méthodes qu'il utilise.
 Un fichier retiré par le moteur est déplacé dans « .rag/corbeille », jamais effacé."""
 import hashlib
@@ -22,7 +23,8 @@ RACINE = "racine"
 
 
 class FolderStore:
-    def __init__(self, dossier, prive):
+    def __init__(self, dossier, prive, droits=None):
+        self.droits = droits
         self.d, self.prive = Path(dossier).resolve(), Path(prive).resolve()
         if not self.d.is_dir():
             raise SystemExit("Dossier introuvable : %s" % self.d)
@@ -42,19 +44,40 @@ class FolderStore:
 
     def _enfants(self, p):
         # jamais les fichiers cachés, le dossier privé du moteur, ni un lien ou une jonction (ils pourraient sortir du dossier)
-        return [x for x in sorted(p.iterdir()) if not x.name.startswith((".", "~$")) and not x.is_symlink() and x.resolve() != self.prive
-                and x.resolve().is_relative_to(self.d) and (x.is_dir() or x.is_file())]
+        return [x for x in sorted(p.iterdir()) if not x.name.startswith((".", "~$")) and not x.is_symlink() and x.name.lower() != self.prive.name.lower()
+                and x.resolve() == p.resolve() / x.name and (x.is_dir() or x.is_file())]
 
-    def _chemin(self, i):
+    def _acces(self, user):
+        """None = tout ; sinon la liste de ses dossiers (vide = plus aucun droit)."""
+        if user == "local" or self.droits is None:
+            return None
+        return [self.d.joinpath(*x.split("/")) for x in (self.droits.lire().get(user) or {}).get("dossiers", [])]
+
+    def _voit(self, user, p):
+        a = self._acces(user)
+        return a is None or any(p == d or d in p.parents or p.is_dir() and p in d.parents for d in a)
+
+    def _chemin(self, user, i):
         p = self._ids.get(i)
-        if p is None or not p.exists():
-            raise DriveError(404, "Fichier introuvable")
+        if p is None or not p.exists() or p.resolve() != p or not self._voit(user, p):
+            raise DriveError(404, "Fichier introuvable")              # même réponse : interdit ou inexistant
         return p
+
+    def _ecrit(self, user, p, name=""):
+        """Écrire : compte « local », ou droit d'écriture ET élément dans un de ses dossiers. Exception : la copie texte d'un PDF qu'il voit."""
+        a = self._acces(user)
+        if a is None:
+            return
+        dedans = any(p == d or d in p.parents for d in a)
+        if not dedans or not (name.endswith(" (OCR).txt") or self.droits.lire()[user].get("ecrire")):
+            raise DriveError(403, "Vous pouvez lire ces documents, pas les modifier.")
 
     def list(self, user, i=RACINE):
         with self._lock:
             out = []
-            for x in self._enfants(self._chemin(i)):
+            for x in self._enfants(self._chemin(user, i)):
+                if not self._voit(user, x):
+                    continue
                 try:
                     out.append(self._item(x))
                 except OSError:                       # disparu entre-temps
@@ -63,19 +86,21 @@ class FolderStore:
 
     def get(self, user, i):
         with self._lock:
-            return self._item(self._chemin(i))
+            return self._item(self._chemin(user, i))
 
     def blob_path(self, user, i):
-        return str(self._chemin(i))
+        return str(self._chemin(user, i))
 
     def ensure_folder(self, user, key, name, parent=RACINE):
-        return RACINE
+        a = self._acces(user)
+        return RACINE if a is None else next((self._id(d) for d in a if d.is_dir()), RACINE)      # nouveau document : dans son premier dossier
 
     def auto_folder(self, user, key):
-        return RACINE if self.d.is_dir() else None
+        a = self._acces(user)
+        return RACINE if self.d.is_dir() and (a is None or a) else None                          # sans droit : base vide, vecteurs effacés
 
     def accounts_with(self, key):
-        return ["local"]
+        return ["local"] + sorted(self.droits.lire() if self.droits else [])
 
     def _index(self, user):
         return {}
@@ -85,12 +110,16 @@ class FolderStore:
 
     def _signale(self):
         if self.a_change:
-            self.a_change("local")
+            for u in self.accounts_with("rag"):
+                self.a_change(u)
 
     # --- écriture (page ou API « enregistrer », et copies de l'OCR)
     def add_file(self, user, name, parent, tmp):
         with self._lock:
-            base = Path(Path(name).name); d = self._chemin(parent); p = d / base; n = 2
+            base = Path(Path(name).name); d = self._chemin(user, parent); self._ecrit(user, d, base.name); p = d / base; n = 2
+            if p.exists() and base.name.endswith(" (OCR).txt"):       # un autre compte vient de faire lire le même PDF
+                os.remove(tmp)
+                return self._item(p)
             while p.exists():
                 p = d / ("%s (%d)%s" % (base.stem, n, base.suffix)); n += 1
             shutil.move(tmp, p); self._signale()
@@ -98,12 +127,12 @@ class FolderStore:
 
     def replace_content(self, user, i, tmp):
         with self._lock:
-            p = self._chemin(i); self._corbeille(p, copie=True); shutil.move(tmp, p); self._signale()
+            p = self._chemin(user, i); self._ecrit(user, p); self._corbeille(p, copie=True); shutil.move(tmp, p); self._signale()
             return self._item(p)
 
     def update(self, user, i, name=None, parent=None):
         with self._lock:
-            p = self._chemin(i); q = p.with_name(Path(name).name)
+            p = self._chemin(user, i); self._ecrit(user, p); q = p.with_name(Path(name).name)
             if q.exists():
                 raise DriveError(409, "Ce nom existe déjà")
             p.rename(q); self._signale()
@@ -111,7 +140,7 @@ class FolderStore:
 
     def delete(self, user, i):
         with self._lock:
-            self._corbeille(self._chemin(i)); self._signale()
+            p = self._chemin(user, i); self._ecrit(user, p); self._corbeille(p); self._signale()
             return 1
 
     def _corbeille(self, p, copie=False):

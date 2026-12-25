@@ -1,0 +1,1110 @@
+[
+ {
+  "id": "b01",
+  "q": "Quel est le prix HT 2025 de l'article ART-2012 ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "tarifs_2025.xlsx",
+    "ART-2012&&2,97"
+   ]
+  ],
+  "attendu": "2,97 €"
+ },
+ {
+  "id": "b02",
+  "q": "Quel est le prix HT 2025 de l'article ART-2291 ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "tarifs_2025.xlsx",
+    "ART-2291&&1,73"
+   ]
+  ],
+  "attendu": "1,73 €"
+ },
+ {
+  "id": "b03",
+  "q": "Quel est le prix HT 2025 de l'article ART-2423 ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "tarifs_2025.xlsx",
+    "ART-2423&&11,34"
+   ]
+  ],
+  "attendu": "11,34 €"
+ },
+ {
+  "id": "b04",
+  "q": "Quel est le prix HT 2025 de l'article ART-2498 ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "tarifs_2025.xlsx",
+    "ART-2498&&84,89"
+   ]
+  ],
+  "attendu": "84,89 €"
+ },
+ {
+  "id": "b05",
+  "q": "Quelle quantité minimale faut-il commander pour la référence ART-2474 selon le tarif 2025 ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "tarifs_2025.xlsx",
+    "ART-2474&&Coulisse tiroir 250 mm"
+   ]
+  ],
+  "attendu": "50"
+ },
+ {
+  "id": "b06",
+  "q": "Dans le tarif 2025, à quelle famille appartient ART-2264 et en quelle unité est-il vendu ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "tarifs_2025.xlsx",
+    "ART-2264&&Quincaillerie"
+   ]
+  ],
+  "attendu": "Quincaillerie, pièce"
+ },
+ {
+  "id": "b07",
+  "q": "En 2024, combien coûtait l'article ART-2363 ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "tarifs_2024.xlsx",
+    "ART-2363&&9,88"
+   ]
+  ],
+  "attendu": "9,88 €"
+ },
+ {
+  "id": "b08",
+  "q": "Dans quel emplacement se trouve le matériel INV-0038 ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "inventaire_atelier.xlsx",
+    "INV-0038&&Fourgon 2"
+   ]
+  ],
+  "attendu": "Fourgon 2"
+ },
+ {
+  "id": "b09",
+  "q": "Quel est le numéro de série du matériel INV-0189 ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "inventaire_atelier.xlsx",
+    "INV-0189&&SN698178"
+   ]
+  ],
+  "attendu": "SN698178"
+ },
+ {
+  "id": "b10",
+  "q": "Dans quel état est le matériel INV-0224 ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "inventaire_atelier.xlsx",
+    "INV-0224&&Bon"
+   ]
+  ],
+  "attendu": "Bon"
+ },
+ {
+  "id": "b11",
+  "q": "Pour INV-0205, donne l'année d'achat et la valeur d'achat.",
+  "type": "tableau",
+  "preuves": [
+   [
+    "inventaire_atelier.xlsx",
+    "INV-0205&&2016 | 1915"
+   ]
+  ],
+  "attendu": "2016, 1915 €"
+ },
+ {
+  "id": "b12",
+  "q": "Qui est le chef de chantier de l'affaire CH-25-153 ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "planning_chantiers.xlsx",
+    "CH-25-153&&Pierre Guivarch"
+   ]
+  ],
+  "attendu": "Pierre Guivarch"
+ },
+ {
+  "id": "b13",
+  "q": "À quelle date doit commencer le chantier CH-25-134 et dans quelle commune ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "planning_chantiers.xlsx",
+    "CH-25-134&&Ancenis | 08/10/2025"
+   ]
+  ],
+  "attendu": "08/10/2025, Ancenis"
+ },
+ {
+  "id": "b14",
+  "q": "Quel montant a été réellement dépensé en énergie par l'atelier ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "budget_2025.xlsx",
+    "Énergie | 31000 | 35800"
+   ]
+  ],
+  "attendu": "35 800 €"
+ },
+ {
+  "id": "b15",
+  "q": "Dans le budget, que prévoyait-on pour la formation du service Commercial ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "budget_2025.xlsx",
+    "Formation | 2500 | 2900"
+   ]
+  ],
+  "attendu": "2 500 €"
+ },
+ {
+  "id": "b16",
+  "q": "Quel est le délai de livraison de Vitralis ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "annuaire_fournisseurs.xlsx",
+    "Vitralis&&21 jours"
+   ]
+  ],
+  "attendu": "21 jours"
+ },
+ {
+  "id": "b17",
+  "q": "Qui contacter chez le fournisseur F006 et à quel numéro ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "annuaire_fournisseurs.xlsx",
+    "F006&&Léa Fontaine | 02 97 00 11 76"
+   ]
+  ],
+  "attendu": "Léa Fontaine, 02 97 00 11 76"
+ },
+ {
+  "id": "b18",
+  "q": "Quel est le kilométrage du véhicule EK-221-VB ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "parc_vehicules.xlsx",
+    "EK-221-VB&&164020"
+   ]
+  ],
+  "attendu": "164 020 km"
+ },
+ {
+  "id": "b19",
+  "q": "Quand a lieu le prochain contrôle technique du camion plateau ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "parc_vehicules.xlsx",
+    "Camion plateau&&30/06/2026"
+   ]
+  ],
+  "attendu": "30/06/2026"
+ },
+ {
+  "id": "b20",
+  "q": "À quelle date Hugo Evain a-t-il ou elle suivi la formation « Travail en hauteur » ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "suivi_formations.xlsx",
+    "Hugo Evain | Travail en hauteur&&26/02/2024"
+   ]
+  ],
+  "attendu": "26/02/2024"
+ },
+ {
+  "id": "b21",
+  "q": "Quel est le montant HT et le statut de la commande CC-25511 ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "commandes_clients.csv",
+    "CC-25511&&10284,15;En fabrication"
+   ]
+  ],
+  "attendu": "10284,15 €, En fabrication"
+ },
+ {
+  "id": "b22",
+  "q": "Quel est le montant HT et le statut de la commande CC-25819 ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "commandes_clients.csv",
+    "CC-25819&&9931,84;En fabrication"
+   ]
+  ],
+  "attendu": "9931,84 €, En fabrication"
+ },
+ {
+  "id": "b23",
+  "q": "Combien d'heures le centre d'usinage a-t-il tourné en 2025 ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "heures_machines.csv",
+    "MA-03;1562;1697"
+   ]
+  ],
+  "attendu": "1697 heures"
+ },
+ {
+  "id": "b24",
+  "q": "Quel est le stock de gants anticoupure et à partir de combien faut-il recommander ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "stocks_epi.csv",
+    "EPI-03;63;40"
+   ]
+  ],
+  "attendu": "63 en stock, seuil 40"
+ },
+ {
+  "id": "b25",
+  "q": "Que signifie le code E-17 sur la scie à panneaux ?",
+  "type": "tableau",
+  "preuves": [
+   [
+    "notice_scie_panneaux.pdf",
+    "E-17&&Pression d'air insuffisante"
+   ]
+  ],
+  "attendu": "Pression d'air insuffisante"
+ },
+ {
+  "id": "b26",
+  "q": "À partir de quelle somme un achat doit-il être signé par la patronne ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "procedure_achats_ventes.docx",
+    "Au-delà de 1 500 euros hors taxes"
+   ]
+  ],
+  "attendu": "1 500 € HT"
+ },
+ {
+  "id": "b27",
+  "q": "Jusqu'à quelle distance des produits de finition n'a-t-on pas le droit d'allumer une cigarette ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "reglement_interieur.docx",
+    "moins de quinze mètres du local"
+   ]
+  ],
+  "attendu": "15 mètres"
+ },
+ {
+  "id": "b28",
+  "q": "Combien de temps dure la coupure du midi pour les menuisiers ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "reglement_interieur.docx",
+    "quarante-cinq minutes à l'atelier"
+   ]
+  ],
+  "attendu": "45 minutes"
+ },
+ {
+  "id": "b29",
+  "q": "Combien de temps une nouvelle recrue est-elle accompagnée par un collègue référent ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "livret_accueil.pdf",
+    "pendant vos 4 premières semaines"
+   ]
+  ],
+  "attendu": "4 semaines"
+ },
+ {
+  "id": "b30",
+  "q": "Où doivent garer leur voiture les employés ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "livret_accueil.pdf",
+    "rue des Forges, derrière le bâtiment B"
+   ]
+  ],
+  "attendu": "Rue des Forges, derrière le bâtiment B"
+ },
+ {
+  "id": "b31",
+  "q": "Où se trouve l'appareil pour relancer un cœur arrêté ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "consignes_securite.pdf",
+    "défibrillateur sont placés à l'entrée"
+   ]
+  ],
+  "attendu": "À l'entrée de l'atelier B"
+ },
+ {
+  "id": "b32",
+  "q": "Quelle part de l'énergie pour chauffer l'atelier vient de nos déchets de bois ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "rapport_activite_2024.pdf",
+    "copeaux couvrent 74 %"
+   ]
+  ],
+  "attendu": "74 %"
+ },
+ {
+  "id": "b33",
+  "q": "Combien va coûter le futur équipement pour vernir ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "rapport_activite_2024.pdf",
+    "investissement de 380 000 euros"
+   ]
+  ],
+  "attendu": "380 000 €"
+ },
+ {
+  "id": "b34",
+  "q": "Quelle somme sera offerte aux employés à Noël ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "compte_rendu_cse_mai_2025.pdf",
+    "fixé à 110 euros par salarié"
+   ]
+  ],
+  "attendu": "110 € en chèque cadeau"
+ },
+ {
+  "id": "b35",
+  "q": "Au bout de combien de tentatives ratées ne peut-on plus se connecter à son poste ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "faq_informatique.md",
+    "Après 5 essais erronés"
+   ]
+  ],
+  "attendu": "5 essais, verrouillage 20 minutes"
+ },
+ {
+  "id": "b36",
+  "q": "À quelle heure les données du serveur sont-elles copiées ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "faq_informatique.md",
+    "chaque nuit à 1 h 30"
+   ]
+  ],
+  "attendu": "Chaque nuit à 1 h 30"
+ },
+ {
+  "id": "b37",
+  "q": "Si la porte d'entrée d'un client ne ferme plus, sous combien de temps passe-t-on ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "procedure_sav.md",
+    "intervention sous 24 heures"
+   ]
+  ],
+  "attendu": "Sous 24 heures (P1)"
+ },
+ {
+  "id": "b38",
+  "q": "Combien paie-t-on au maximum une chambre d'hôtel à un salarié envoyé près de Paris ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "note_direction_frais_2025.txt",
+    "de 110 euros en région parisienne"
+   ]
+  ],
+  "attendu": "110 €"
+ },
+ {
+  "id": "b39",
+  "q": "Si j'utilise ma propre auto pour le travail, combien me rend-on par km ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "note_direction_frais_2025.txt",
+    "0,52 euro par kilomètre"
+   ]
+  ],
+  "attendu": "0,52 €/km"
+ },
+ {
+  "id": "b40",
+  "q": "Quel est le montant annuel payé pour l'entretien de la chaudière ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "contrat_maintenance_chauffage.docx",
+    "s'élève à 3 860 euros"
+   ]
+  ],
+  "attendu": "3 860 € HT"
+ },
+ {
+  "id": "b41",
+  "q": "Combien coûte chaque mois la location d'une camionnette des poseurs ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "contrat_location_vehicules.docx",
+    "est de 512 euros hors taxes"
+   ]
+  ],
+  "attendu": "512 € HT"
+ },
+ {
+  "id": "b42",
+  "q": "Quels jours de la semaine le ménage des bureaux est-il fait ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "contrat_nettoyage_locaux.docx",
+    "nettoyés le lundi et le jeudi"
+   ]
+  ],
+  "attendu": "Lundi et jeudi"
+ },
+ {
+  "id": "b43",
+  "q": "À partir de quel taux d'eau dans le bois livré le met-on de côté ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "manuel_qualite.docx",
+    "l'humidité dépasse 12 %"
+   ]
+  ],
+  "attendu": "Plus de 12 %"
+ },
+ {
+  "id": "b44",
+  "q": "Quelle proportion des propositions de prix se transforme en commandes ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "reunion_commerciale_T3.pptx",
+    "transformation des devis atteint 41 %"
+   ]
+  ],
+  "attendu": "41 %"
+ },
+ {
+  "id": "b45",
+  "q": "Combien de temps a un particulier visité chez lui pour annuler son achat ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "cgv_2025.pdf",
+    "14 jours pour se rétracter"
+   ]
+  ],
+  "attendu": "14 jours"
+ },
+ {
+  "id": "b46",
+  "q": "Sous combien de temps le bon de commande doit-il partir, côté achats ?",
+  "type": "section",
+  "preuves": [
+   [
+    "procedure_achats_ventes.docx",
+    "dans les 2 jours ouvrés"
+   ]
+  ],
+  "attendu": "2 jours ouvrés"
+ },
+ {
+  "id": "b47",
+  "q": "Côté ventes, quel est le délai d'envoi d'un devis ?",
+  "type": "section",
+  "preuves": [
+   [
+    "procedure_achats_ventes.docx",
+    "sous 10 jours ouvrés après la visite"
+   ]
+  ],
+  "attendu": "10 jours ouvrés après la visite technique"
+ },
+ {
+  "id": "b48",
+  "q": "Dans la procédure des ventes, au-dessus de quel montant faut-il une relecture de la gérante ?",
+  "type": "section",
+  "preuves": [
+   [
+    "procedure_achats_ventes.docx",
+    "dépasse 12 000 euros"
+   ]
+  ],
+  "attendu": "12 000 € HT"
+ },
+ {
+  "id": "b49",
+  "q": "Pour les contrôles en atelier, quelle tolérance s'applique ?",
+  "type": "section",
+  "preuves": [
+   [
+    "manuel_qualite.docx",
+    "tolérance de 0,5 millimètre"
+   ]
+  ],
+  "attendu": "0,5 mm"
+ },
+ {
+  "id": "b50",
+  "q": "Sur chantier, quelle tolérance d'aplomb est admise ?",
+  "type": "section",
+  "preuves": [
+   [
+    "manuel_qualite.docx",
+    "2 millimètres par mètre"
+   ]
+  ],
+  "attendu": "2 mm par mètre"
+ },
+ {
+  "id": "b51",
+  "q": "Combien d'années garde-t-on les enregistrements de l'atelier de fabrication ?",
+  "type": "section",
+  "preuves": [
+   [
+    "manuel_qualite.docx",
+    "FQ-A sont conservées 5 ans"
+   ]
+  ],
+  "attendu": "5 ans"
+ },
+ {
+  "id": "b52",
+  "q": "Pour les équipes de bureau, combien de temps à l'avance demander ses vacances ?",
+  "type": "section",
+  "preuves": [
+   [
+    "procedure_conges_absences.docx",
+    "au moins 15 jours à l'avance"
+   ]
+  ],
+  "attendu": "15 jours"
+ },
+ {
+  "id": "b53",
+  "q": "Pour l'atelier, en combien de jours la demande de congés reçoit-elle une réponse ?",
+  "type": "section",
+  "preuves": [
+   [
+    "procedure_conges_absences.docx",
+    "répond dans les 7 jours"
+   ]
+  ],
+  "attendu": "7 jours"
+ },
+ {
+  "id": "b54",
+  "q": "Dans le contrat de chauffage, quel est le délai d'intervention ?",
+  "type": "section",
+  "preuves": [
+   [
+    "contrat_maintenance_chauffage.docx",
+    "délai maximal de 8 heures"
+   ]
+  ],
+  "attendu": "8 heures"
+ },
+ {
+  "id": "b55",
+  "q": "Quel préavis faut-il pour mettre fin au contrat de nettoyage ?",
+  "type": "section",
+  "preuves": [
+   [
+    "contrat_nettoyage_locaux.docx",
+    "préavis de 1 mois"
+   ]
+  ],
+  "attendu": "1 mois avant la date anniversaire"
+ },
+ {
+  "id": "b56",
+  "q": "Sous quel délai le loueur de véhicules fournit-il un remplacement ?",
+  "type": "section",
+  "preuves": [
+   [
+    "contrat_location_vehicules.docx",
+    "remplacement est fourni sous 24 heures"
+   ]
+  ],
+  "attendu": "24 heures"
+ },
+ {
+  "id": "b57",
+  "q": "À l'entretien de la scie, que fait-on chaque semaine ?",
+  "type": "section",
+  "preuves": [
+   [
+    "notice_scie_panneaux.pdf",
+    "Graissez la crémaillère du chariot"
+   ]
+  ],
+  "attendu": "Graisser la crémaillère du chariot"
+ },
+ {
+  "id": "b58",
+  "q": "Que prévoit l'article 4.3 des conditions de vente ?",
+  "type": "reference",
+  "preuves": [
+   [
+    "cgv_2025.pdf",
+    "recouvrement de 40 euros"
+   ]
+  ],
+  "attendu": "Indemnité de 40 € et pénalités au triple du taux légal"
+ },
+ {
+  "id": "b59",
+  "q": "Que dit l'article 7.3 des CGV ?",
+  "type": "reference",
+  "preuves": [
+   [
+    "cgv_2025.pdf",
+    "mutuelle Armorique Bâtiment"
+   ]
+  ],
+  "attendu": "Garantie décennale des ouvrages de structure, mutuelle Armorique Bâtiment"
+ },
+ {
+  "id": "b60",
+  "q": "Que s'est-il passé dans l'incident INC-2025-004 ?",
+  "type": "reference",
+  "preuves": [
+   [
+    "releve_incidents_2025.txt",
+    "échauffement d'un chiffon imbibé"
+   ]
+  ],
+  "attendu": "Début d'échauffement d'un chiffon au local vernis"
+ },
+ {
+  "id": "b61",
+  "q": "Quelle mesure a suivi l'incident INC-2025-008 ?",
+  "type": "reference",
+  "preuves": [
+   [
+    "releve_incidents_2025.txt",
+    "Remplacement par une plateforme individuelle"
+   ]
+  ],
+  "attendu": "Plateforme individuelle"
+ },
+ {
+  "id": "b62",
+  "q": "Avec quelle société est signé le contrat LV-2025-032 ?",
+  "type": "reference",
+  "preuves": [
+   [
+    "contrat_location_vehicules.docx",
+    "LV-2025-032 conclu entre"
+   ]
+  ],
+  "attendu": "Armor Fleet"
+ },
+ {
+  "id": "b63",
+  "q": "À quoi sert le formulaire FA-12 ?",
+  "type": "reference",
+  "preuves": [
+   [
+    "procedure_achats_ventes.docx",
+    "formulaire FA-12"
+   ]
+  ],
+  "attendu": "Saisir une demande d'achat"
+ },
+ {
+  "id": "b64",
+  "q": "Tous les combien vérifie-t-on l'instrument NL-02 ?",
+  "type": "reference",
+  "preuves": [
+   [
+    "manuel_qualite.docx",
+    "Niveau laser NL-02&&6 mois"
+   ]
+  ],
+  "attendu": "6 mois"
+ },
+ {
+  "id": "b65",
+  "q": "De quoi traite la note ND-2025-03 et depuis quand s'applique-t-elle ?",
+  "type": "reference",
+  "preuves": [
+   [
+    "note_direction_frais_2025.txt",
+    "ND-2025-03 - Remboursement des frais"
+   ]
+  ],
+  "attendu": "Frais professionnels, depuis le 1er mars 2025"
+ },
+ {
+  "id": "b66",
+  "q": "Combien de jours de télétravail par semaine sont autorisés ?",
+  "type": "contradiction",
+  "preuves": [
+   [
+    "note_teletravail_2023.docx",
+    "limité à 1 jour par semaine"
+   ],
+   [
+    "charte_teletravail_2025.docx",
+    "télétravailler 2 jours par semaine"
+   ]
+  ],
+  "attendu": "Deux valeurs : 1 jour (note 2023) et 2 jours (charte 2025, plus récente)"
+ },
+ {
+  "id": "b67",
+  "q": "Quelle indemnité reçoit-on par jour travaillé à la maison ?",
+  "type": "contradiction",
+  "preuves": [
+   [
+    "note_teletravail_2023.docx",
+    "indemnité forfaitaire de 2,00 euros"
+   ],
+   [
+    "charte_teletravail_2025.docx",
+    "portée à 2,70 euros par jour"
+   ]
+  ],
+  "attendu": "2,00 € (2023) contre 2,70 € (2025)"
+ },
+ {
+  "id": "b68",
+  "q": "Quel est le prix de la référence ART-2186 ?",
+  "type": "contradiction",
+  "preuves": [
+   [
+    "tarifs_2024.xlsx",
+    "ART-2186&&48,18"
+   ],
+   [
+    "tarifs_2025.xlsx",
+    "ART-2186&&51,71"
+   ]
+  ],
+  "attendu": "48,18 € en 2024 et 51,71 € en 2025"
+ },
+ {
+  "id": "b69",
+  "q": "Combien de temps la quincaillerie est-elle garantie ?",
+  "type": "contradiction",
+  "preuves": [
+   [
+    "cgv_2025.pdf",
+    "accessoires mobiles sont garantis 2 ans"
+   ],
+   [
+    "procedure_sav.md",
+    "garantie 3 ans, pièces et main-d'œuvre"
+   ]
+  ],
+  "attendu": "2 ans (CGV) contre 3 ans (procédure SAV)"
+ },
+ {
+  "id": "b70",
+  "q": "Quel montant est remboursé pour un déjeuner sur un chantier lointain ?",
+  "type": "contradiction",
+  "preuves": [
+   [
+    "livret_accueil.pdf",
+    "indemnité de repas est de 17,00 euros"
+   ],
+   [
+    "note_direction_frais_2025.txt",
+    "fixée à 19,50 euros"
+   ]
+  ],
+  "attendu": "17,00 € (livret 2024) contre 19,50 € (note 2025)"
+ },
+ {
+  "id": "b71",
+  "q": "En combien de jours un client professionnel doit-il payer sa facture ?",
+  "type": "contradiction",
+  "preuves": [
+   [
+    "cgv_2025.pdf",
+    "payables à 30 jours date de facture"
+   ],
+   [
+    "procedure_achats_ventes.docx",
+    "payables à 45 jours fin de mois"
+   ]
+  ],
+  "attendu": "30 jours date de facture (CGV) contre 45 jours fin de mois (PR-07)"
+ },
+ {
+  "id": "b72",
+  "q": "Où doit-on se rassembler en cas de feu ?",
+  "type": "contradiction",
+  "preuves": [
+   [
+    "consignes_securite.pdf",
+    "parking nord, devant le portail"
+   ],
+   [
+    "formation_securite_nouveaux.pptx",
+    "cour sud, près du local à vélos"
+   ]
+  ],
+  "attendu": "Parking nord (consignes) contre cour sud (formation)"
+ },
+ {
+  "id": "b73",
+  "q": "Combien de salariés compte l'entreprise ?",
+  "type": "contradiction",
+  "preuves": [
+   [
+    "livret_accueil.pdf",
+    "compte aujourd'hui 52 salariés"
+   ],
+   [
+    "rapport_activite_2024.pdf",
+    "employait 47 salariés"
+   ]
+  ],
+  "attendu": "52 (livret) contre 47 (rapport au 31/12/2024)"
+ },
+ {
+  "id": "b74",
+  "q": "Quelle longueur minimale doit avoir un mot de passe ?",
+  "type": "contradiction",
+  "preuves": [
+   [
+    "reglement_interieur.docx",
+    "au minimum 10 caractères"
+   ],
+   [
+    "faq_informatique.md",
+    "au moins 12 caractères"
+   ]
+  ],
+  "attendu": "10 (règlement) contre 12 (FAQ)"
+ },
+ {
+  "id": "b75",
+  "q": "À quelle heure démarre l'atelier le matin ?",
+  "type": "contradiction",
+  "preuves": [
+   [
+    "reglement_interieur.docx",
+    "prise de poste a lieu à 7 h 30"
+   ],
+   [
+    "livret_accueil.pdf",
+    "commence la journée à 7 h 45"
+   ]
+  ],
+  "attendu": "7 h 30 (règlement 2025) contre 7 h 45 (livret 2024)"
+ },
+ {
+  "id": "b76",
+  "q": "Le fournisseur de vitrage pèse sur nos engagements : quel est son délai de livraison et au bout de combien de retard de pose un client peut-il résilier ?",
+  "type": "complexe",
+  "preuves": [
+   [
+    "annuaire_fournisseurs.xlsx",
+    "Vitralis&&21 jours"
+   ],
+   [
+    "cgv_2025.pdf",
+    "retard de plus de 45 jours"
+   ]
+  ],
+  "attendu": "21 jours ; plus de 45 jours après mise en demeure"
+ },
+ {
+  "id": "b77",
+  "q": "Qui est responsable de la scie à panneaux, et quel écart maximal le couteau diviseur peut-il avoir avec la lame ?",
+  "type": "complexe",
+  "preuves": [
+   [
+    "heures_machines.csv",
+    "Scie à panneaux;MA-01&&Fanch Riou"
+   ],
+   [
+    "notice_scie_panneaux.pdf",
+    "ne doit pas excéder 3 mm"
+   ]
+  ],
+  "attendu": "Fanch Riou ; 3 mm"
+ },
+ {
+  "id": "b78",
+  "q": "Pour les fourgons en location, quel est le loyer unitaire et quel est le kilométrage actuel de celui immatriculé GH-414-KL ?",
+  "type": "complexe",
+  "preuves": [
+   [
+    "contrat_location_vehicules.docx",
+    "est de 512 euros hors taxes"
+   ],
+   [
+    "parc_vehicules.xlsx",
+    "GH-414-KL&&52640"
+   ]
+  ],
+  "attendu": "512 € HT par mois ; 52 640 km"
+ },
+ {
+  "id": "b79",
+  "q": "Le loyer du fourgon de Nadia Ferrec inclut-il l'entretien, et de quand date sa dernière révision ?",
+  "type": "complexe",
+  "preuves": [
+   [
+    "parc_vehicules.xlsx",
+    "Nadia Ferrec&&02/04/2025"
+   ],
+   [
+    "contrat_location_vehicules.docx",
+    "à la charge du loueur"
+   ]
+  ],
+  "attendu": "Oui, à la charge du loueur ; 02/04/2025"
+ },
+ {
+  "id": "b80",
+  "q": "Après le malaise dû à la chaleur, qu'a fait l'entreprise sur le moment et qu'avait décidé le CSE à ce sujet ?",
+  "type": "complexe",
+  "preuves": [
+   [
+    "releve_incidents_2025.txt",
+    "Pauses supplémentaires et eau fraîche"
+   ],
+   [
+    "compte_rendu_cse_mai_2025.pdf",
+    "installer 3 brasseurs d'air"
+   ]
+  ],
+  "attendu": "Pauses et eau fraîche ; 3 brasseurs d'air avant le 30 juin et gourdes"
+ },
+ {
+  "id": "b81",
+  "q": "Quel casque faut-il à un nouveau poseur : le reçoit-il, et au bout de combien d'années est-il remplacé ?",
+  "type": "complexe",
+  "preuves": [
+   [
+    "formation_securite_nouveaux.pptx",
+    "Casque | non | oui"
+   ],
+   [
+    "stocks_epi.csv",
+    "EPI-01&&tous les 4 ans"
+   ]
+  ],
+  "attendu": "Oui pour la pose ; remplacé tous les 4 ans"
+ },
+ {
+  "id": "b82",
+  "q": "Pour le masque utilisé au local vernis, quel modèle est exigé, combien en reste-t-il et à quel rythme change-t-on les cartouches ?",
+  "type": "complexe",
+  "preuves": [
+   [
+    "consignes_securite.pdf",
+    "Local vernis&&masque A2P3"
+   ],
+   [
+    "stocks_epi.csv",
+    "EPI-06;7;5&&cartouches chaque mois"
+   ]
+  ],
+  "attendu": "A2P3 ; 7 en stock ; cartouches chaque mois"
+ },
+ {
+  "id": "b83",
+  "q": "Quel est le montant de la prime de treizième mois ?",
+  "type": "absente",
+  "preuves": [],
+  "attendu": "Information absente des documents"
+ },
+ {
+  "id": "b84",
+  "q": "Quelle est la durée de la période d'essai des cadres ?",
+  "type": "absente",
+  "preuves": [],
+  "attendu": "Information absente des documents"
+ },
+ {
+  "id": "b85",
+  "q": "Quel est le numéro SIRET de la Menuiserie Kerlann ?",
+  "type": "absente",
+  "preuves": [],
+  "attendu": "Information absente des documents"
+ },
+ {
+  "id": "b86",
+  "q": "Combien coûte la location mensuelle du photocopieur ?",
+  "type": "absente",
+  "preuves": [],
+  "attendu": "Information absente des documents"
+ },
+ {
+  "id": "b87",
+  "q": "Quel est le prix HT 2025 de l'article ART-9001 ?",
+  "type": "absente",
+  "preuves": [],
+  "attendu": "Information absente des documents"
+ },
+ {
+  "id": "b88",
+  "q": "Quelle est la date de la fête de fin d'année des enfants du personnel ?",
+  "type": "absente",
+  "preuves": [],
+  "attendu": "Information absente des documents"
+ },
+ {
+  "id": "b89",
+  "q": "Quelle remise accorde Panoflex Ouest sur les commandes en volume ?",
+  "type": "absente",
+  "preuves": [],
+  "attendu": "Information absente des documents"
+ },
+ {
+  "id": "b90",
+  "q": "À quelle vitesse tourne l'outil de la plaqueuse de chants ?",
+  "type": "absente",
+  "preuves": [],
+  "attendu": "Information absente des documents"
+ }
+]

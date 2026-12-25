@@ -1,9 +1,10 @@
-"""Recherche par le sens de la base documentaire (BGE-M3, licence MIT), entièrement locale.
+"""Recherche par le sens (BGE-M3, licence MIT) et second tri (bge-reranker-v2-m3, licence Apache 2.0), entièrement locaux.
 
 - Moteur : llama-server sur le PROCESSEUR seul, boucle locale, port et clé tirés au hasard ; lancé à la demande, arrêté après
   5 min sans travail, tué avec le chat (Job Windows). Aucune carte graphique.
 - Vecteurs : un fichier SQLite par membre, dans rag_vectors/. Aucun texte dedans : une empreinte du passage et ses nombres.
   Effacés dès que le passage disparaît (à chaque lecture, et au ménage horaire).
+- Second tri : même principe, sur une petite carte graphique si elle a de la place, sinon processeur avec moins de passages. Facultatif.
 - Toute panne = recherche par mots seule : `chercher` ne lève jamais. PHNX_RAG_VECTORS=0 coupe tout.
 """
 import glob
@@ -24,16 +25,26 @@ from pathlib import Path
 import httpx
 import numpy as np
 
+import rag_plan
+
 log = logging.getLogger("rag_vector")
 MODELE = os.environ.get("CHAT_RAG_MODEL", r"H:\models\bge-m3\bge-m3-q8_0.gguf")
 LLAMA = os.environ.get("CHAT_RAG_LLAMA", "")
 LLAMA_ETAT = r"H:\llamacpp\updater\state.json"
-VERSION = "bge-m3-q8:cls:titre:1"      # change si le modèle ou le découpage change : tout est recalculé
+TRI = os.environ.get("CHAT_RAG_TRI", r"H:\models\bge-reranker\bge-reranker-v2-m3-Q8_0.gguf")
+CARTE = os.environ.get("CHAT_RAG_CARTE", "auto")          # second tri : auto, processeur, ou identifiant d'une carte
+VERROU_GPU = os.environ.get("CHAT_RAG_VERROU_GPU", r"F:\opencode\gpu_bench.lock")
+CARTE_LIBRE = 2000                     # Mio libres demandés (le second tri en prend environ 550)
+VERSION = "bge-m3-q8:cls:structure:2"      # change si le modèle ou le découpage change : tout est recalculé
 DIM = 1024
 LOT = 4                                # une question n'attend jamais derrière plus d'un petit lot
 REPOS = 300
 MINI = 0.40                            # en dessous, le passage n'a rien à voir
-PAR_SENS, PAR_MOTS = 4, 2
+PAR_SENS, PAR_MOTS = 4, 2             # sans second tri
+CANDIDATS = {"carte": 12, "processeur": 8}       # passages relus par le second tri ; au-delà de 12 : plus lent, pas meilleur (mesuré)
+RENDUS = {"simple": 6, "reference": 6, "complexe": 8, "large": 12}
+ECART = 6.0                            # un passage bien moins pertinent que le meilleur n'aide pas la réponse
+DUREE_TRI = 25                         # secondes
 MENAGE = 3600
 DEPART = 60                            # au démarrage du chat : laisser LibreOffice et le reste se lancer
 CALME, CALME_MAX = 3, 60                 # après un changement du cloud : on attend 3 s de calme, 60 s au plus
@@ -60,11 +71,41 @@ def _exe():
     return c[-1]
 
 
+def tri_actif():
+    return actif() and os.environ.get("PHNX_RAG_TRI", "1") != "0" and os.path.exists(TRI)
+
+
+def carte():
+    """La plus petite carte NVIDIA qui a assez de place, ou None (processeur). Jamais pendant un banc ou une génération."""
+    if CARTE == "processeur" or os.path.exists(VERROU_GPU):
+        return None
+    if CARTE != "auto":
+        return CARTE
+    try:
+        r = subprocess.run(["nvidia-smi", "--query-gpu=uuid,memory.free,memory.total", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=10,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        l = [(int(t), u) for u, f, t in (x.split(", ") for x in r.stdout.strip().splitlines()) if int(f) >= CARTE_LIBRE]
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return min(l)[1] if l else None
+
+
 class Moteur:
     def __init__(self):
         self.verrou = threading.Lock()
-        self.p = self.job = self.url = self.cle = None
+        self.p = self.job = self.url = self.cle = self.sur = None
         self.en_cours, self.dernier, self.echec = 0, 0.0, 0.0
+
+    OPTIONS = ("--embedding", "--pooling", "cls")
+
+    def _modele(self):
+        return MODELE
+
+    def _sur(self):
+        return None                    # les vecteurs restent sur le processeur
+
+    def _essai(self, url):
+        return len(self._appel(url, ["essai"], 5)) == 1
 
     def _arret(self):
         p, job, self.p, self.job, self.url = self.p, self.job, None, None, None
@@ -88,20 +129,21 @@ class Moteur:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         self.cle = secrets.token_urlsafe(24)
-        env = dict(os.environ, CUDA_VISIBLE_DEVICES="-1", LLAMA_API_KEY=self.cle)
+        self.sur = self._sur()
+        env = dict(os.environ, CUDA_VISIBLE_DEVICES=self.sur or "-1", LLAMA_API_KEY=self.cle)
         self.p = subprocess.Popen(
-            [_exe(), "-m", MODELE, "--embedding", "--pooling", "cls", "-c", "8192", "-b", "2048", "-ub", "2048", "-np", "4",
-             "-ngl", "0", "-t", "6", "--host", "127.0.0.1", "--port", str(port)],
+            [_exe(), "-m", self._modele(), *self.OPTIONS, "-c", "8192", "-b", "2048", "-ub", "2048", "-np", "4",
+             "-ngl", "99" if self.sur else "0", "-t", "6", "--host", "127.0.0.1", "--port", str(port)],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
-        self.job = ResourceJob(3 * 1024 ** 3)
+        self.job = ResourceJob((4 if self.sur else 3) * 1024 ** 3)
         self.job.attach(self.p)
         url, fin = "http://127.0.0.1:%d" % port, time.monotonic() + 45
         while time.monotonic() < fin:
             if self.p.poll() is not None:
                 break
             try:
-                if len(self._appel(url, ["essai"], 5)) == 1:
+                if self._essai(url):
                     self.url = url
                     return
             except (httpx.HTTPError, ValueError, KeyError):
@@ -122,6 +164,9 @@ class Moteur:
         return v / n
 
     def vecteurs(self, textes, delai=60):
+        return self._demande(textes, delai)
+
+    def _demande(self, quoi, delai):
         with self.verrou:
             if self.url is None or self.p is None or self.p.poll() is not None:
                 if time.monotonic() - self.echec < 60 and self.echec:
@@ -135,7 +180,7 @@ class Moteur:
             url = self.url
             self.en_cours += 1
         try:
-            return self._appel(url, textes, delai)
+            return self._appel(url, quoi, delai)
         finally:
             with self.verrou:
                 self.en_cours -= 1
@@ -147,7 +192,58 @@ class Moteur:
                 self._arret()
 
 
-MOTEUR = Moteur()
+class Trieur(Moteur):
+    """Second tri : lit ensemble la question et chaque passage, donc juge bien mieux qu'une distance entre vecteurs."""
+    OPTIONS = ("--reranking",)
+
+    def _modele(self):
+        return TRI
+
+    force = False
+
+    def _sur(self):
+        return None if self.force else carte()
+
+    def _essai(self, url):
+        return len(self._appel(url, ("essai", ["essai"]), 5)) == 1
+
+    def _appel(self, url, quoi, delai):
+        question, textes = quoi
+        with httpx.Client(timeout=delai, trust_env=False) as c:
+            r = c.post(url + "/v1/rerank", json={"query": question[:1500], "documents": textes}, headers={"Authorization": "Bearer " + self.cle})
+        r.raise_for_status()
+        out = [None] * len(textes)
+        for x in r.json()["results"]:
+            out[x["index"]] = float(x["relevance_score"])
+        if any(v is None or not np.isfinite(v) for v in out):
+            raise ValueError("notes inattendues")
+        return out
+
+    def _lancer(self):
+        try:
+            super()._lancer()
+        except OSError:
+            if CARTE != "auto" or self.sur is None:
+                raise
+            self.force = True                          # la carte n'a pas pu : une fois sur le processeur
+            try:
+                super()._lancer()
+            finally:
+                self.force = False
+
+    def noter(self, question, textes, delai=30):
+        if self.sur and self.url and os.path.exists(VERROU_GPU):
+            self.arreter()                             # un banc ou une génération vient de réserver les cartes : on la rend
+        try:
+            return self._demande((question, textes), delai)
+        except httpx.HTTPStatusError:                  # passage trop dense pour le moteur : début de chaque passage seulement
+            return self._demande((question[:500], [t[:900] for t in textes]), delai)
+
+    def budget(self):
+        return CANDIDATS["carte" if (self.sur if self.url else carte()) else "processeur"]
+
+
+MOTEUR, TRIEUR = Moteur(), Trieur()
 
 
 def _surs(textes):
@@ -231,7 +327,7 @@ class Index:
 
 
 def _cles(passages):
-    return [(p["file"], empreinte(p["title"], p["text"])) for p in passages]
+    return [(p["file"], empreinte(p["title"], rag_plan.contenu(p))) for p in passages]
 
 
 class Fabrique:
@@ -343,6 +439,7 @@ class Fabrique:
                     if x and not fini:
                         self.file[nom] = x              # à la fin de la file : chacun son tour
             MOTEUR.repos()
+            TRIEUR.repos()
             if time.monotonic() - self.menage > MENAGE:
                 self.menage = time.monotonic()
                 self.nettoyer()
@@ -359,7 +456,7 @@ class Fabrique:
         manque = list({k: p for k, p in zip(cles, passages) if k not in connus}.items())
         for i in range(0, min(len(manque), lots * LOT), LOT):
             m = manque[i:i + LOT]
-            index.ajouter([k for k, _ in m], _surs([p["title"] + "\n" + p["text"] for _, p in m]))
+            index.ajouter([k for k, _ in m], _surs([rag_plan.contenu(p) for _, p in m]))
         return len(manque) <= lots * LOT
 
     def nettoyer(self):
@@ -411,29 +508,68 @@ def etat(index, passages, relire):
         return {"active": False, "done": 0, "total": 0}
 
 
-def chercher(index, passages, question, par_mots, relire):
-    """(passages retenus, "sens+mots" | "partiel" | "mots"). `par_mots` : passages classés par la recherche par mots, avec leur
-    indication `rare`. Le sens choisit d'abord ; les mots AJOUTENT ce qu'ils sont seuls à trouver (numéro, nom), sans rien enlever."""
-    seul = [dict(p) for p in par_mots[:4]]
-    if not actif() or not passages:
-        return seul, "mots"
-    try:
-        cles = _cles(passages)
-        connus = index.lire(set(cles))
-        if len(connus) < len(set(cles)):
-            FABRIQUE.demander(index, relire)
-        if not connus:
-            return seul, "mots"
-        q = MOTEUR.vecteurs([question], 20)[0]
-        notes = sorted(((float(connus[k] @ q), -i) for i, k in enumerate(cles) if k in connus), reverse=True)
-        pris = [-i for s, i in notes[:PAR_SENS] if s >= MINI]
-        complet = len(connus) == len(set(cles))
-        place = {(p["file"], p["passage"]): i for i, p in enumerate(passages)}
-        for p in ([p for p in par_mots if p.get("rare")][:PAR_MOTS] if complet else par_mots[:4]):
-            i = place[(p["file"], p["passage"])]
-            if i not in pris:
-                pris.append(i)
-        return [passages[i] for i in pris[:PAR_SENS + (PAR_MOTS if complet else 4)]], "sens+mots" if complet else "partiel"
-    except Exception as e:
-        log.warning("recherche par le sens indisponible (%s)", type(e).__name__)
-        return seul, "mots"
+def _sans_tri(par_sens, par_mots, genre):
+    """Choix sans second tri : le sens d'abord ; les mots AJOUTENT ce qu'ils sont seuls à trouver (numéro, nom), sans rien enlever."""
+    pris, seules = [], len(par_sens) == 1
+    for sens, mots in zip(par_sens, par_mots):
+        n = (8 if genre == "large" else PAR_SENS) if seules else 3
+        lot = sens[:n] + [i for i, rare in mots if rare and i not in sens[:n]][:PAR_MOTS if seules else 1] if sens else [i for i, _ in mots[:n]]
+        pris += [i for i in lot if i not in pris]
+    return pris[:RENDUS[genre] + 1]
+
+
+def chercher(index, passages, plan, par_mots, relire):
+    """Rend (choix, mode, infos). `par_mots` : pour chaque requête du plan, [(indice du passage, mot rare ?)] du meilleur au moins bon.
+    choix : [(indice, note du second tri ou None)]. mode : « sens+mots+tri », « sens+mots », « partiel » ou « mots ». Ne lève jamais."""
+    genre, requetes, infos = plan["genre"], plan["requetes"], {}
+    par_sens, mode = [[] for _ in requetes], "mots"
+    t = time.monotonic()
+    if actif() and passages:
+        try:
+            cles = _cles(passages)
+            connus = index.lire(set(cles))
+            if len(connus) < len(set(cles)):
+                FABRIQUE.demander(index, relire)
+            if connus:
+                rangs = [i for i, k in enumerate(cles) if k in connus]
+                M = np.stack([connus[cles[i]] for i in rangs])
+                for n, v in enumerate(MOTEUR.vecteurs(requetes, 20)):
+                    s = M @ v
+                    par_sens[n] = [rangs[j] for j in np.argsort(-s, kind="stable")[:24] if s[j] >= MINI]
+                mode = "sens+mots" if len(connus) == len(set(cles)) else "partiel"
+        except Exception as e:
+            log.warning("recherche par le sens indisponible (%s)", type(e).__name__)
+            par_sens, mode = [[] for _ in requetes], "mots"
+    infos["ms_sens"] = round((time.monotonic() - t) * 1000)
+    if mode == "partiel":                          # vecteurs incomplets : les mots comptent autant
+        par_mots = [[(i, True) for i, _ in l[:4]] + l[4:] for l in par_mots]
+    if tri_actif() and passages and any(par_sens + par_mots):
+        t = time.monotonic()
+        try:
+            part = max(5, TRIEUR.budget() // len(requetes)) if genre != "large" else TRIEUR.budget() * 3 // 2
+            lots = [list(dict.fromkeys(s[:part * 2 // 3] + [i for i, _ in m]))[:part] for s, m in zip(par_sens, par_mots)]      # deux tiers par le sens, le reste par les mots
+            notes = []
+            for q, l in zip(requetes, lots):           # en tout, jamais plus de DUREE_TRI : au-delà, réponse sans second tri
+                reste = DUREE_TRI - (time.monotonic() - t)
+                if l and reste < 1:
+                    raise TimeoutError
+                notes.append(dict(zip(l, TRIEUR.noter(q, [rag_plan.contenu(passages[i]) for i in l], reste))) if l else {})
+            infos.update(ms_tri=round((time.monotonic() - t) * 1000), relus=sum(map(len, lots)))
+            return _choisir(notes, genre), mode + "+tri", infos
+        except Exception as e:
+            log.warning("second tri indisponible (%s)", type(e).__name__)
+    return [(i, None) for i in _sans_tri(par_sens, par_mots, genre)], mode, infos
+
+
+def _choisir(notes, genre):
+    """Meilleurs passages de chaque requête, à tour de rôle, sans ceux qui sont très loin derrière le meilleur de leur requête."""
+    listes, sommet = [], max((v for n in notes for v in n.values()), default=0)
+    for n in notes:
+        l = sorted(n.items(), key=lambda x: -x[1])
+        listes.append([x for x in l if x[1] >= max(l[0][1] - ECART, sommet - 1.5 * ECART)])
+    maxi, pris = RENDUS[genre], {}
+    for rang in range(max(map(len, listes), default=0)):
+        for l in listes:
+            if rang < len(l) and len(pris) < maxi and l[rang][0] not in pris:
+                pris[l[rang][0]] = l[rang][1]
+    return list(pris.items())

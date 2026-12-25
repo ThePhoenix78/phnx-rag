@@ -17,8 +17,9 @@ class Faux:
 @pytest.fixture
 def b(client, ai, monkeypatch):
     f = Faux(); monkeypatch.setenv("PHNX_RAG_VECTORS", "1"); monkeypatch.setattr(V, "MOTEUR", f); monkeypatch.setattr(V.FABRIQUE, "demander", lambda i, r: f.__dict__.setdefault("dem", []).append((i, r)))
-    async def rep(e, m, q, i, s): return "ok"
-    monkeypatch.setattr(K, "answer", rep)
+    async def rep(e, m, q, i, s, g="simple"): return "ok", True
+    async def ref(*a): return []
+    monkeypatch.setattr(K, "answer", rep); monkeypatch.setattr(K, "reformuler", ref); monkeypatch.setenv("PHNX_RAG_TRI", "0")
     class B: pass
     x = B(); x.f = f; x.c = client; x.h = {u: auth(login(client, u)) for u in ("alice", "bob")}; x.t = {u: x.h[u]["Authorization"].split()[1] for u in x.h}; x.p = "/api/v1/ai/knowledge"
     x.get = lambda u="alice": client.get(x.p, headers=x.h[u]).json(); x.ask = lambda q, u="alice": client.post(x.p + "/ask", headers=x.h[u], json={"question": q}).json()
@@ -37,7 +38,7 @@ def b(client, ai, monkeypatch):
     [x.idx(u).effacer() for u in x.h]
 BAIL = ("Contrat", "La location prend fin par lettre recommandée."); FACT = ("Compta", "Facture FA-1207 payée."); PLAT = ("Cuisine", "Cuire les poireaux.")
 def titres(r): return [s["title"] for s in r["sources"]]
-def test_autres_mots_trouves(b): b.put([BAIL, PLAT]); assert b.ask("rompre mon bail")["sources"] == []; b.prepare(); r = b.ask("rompre mon bail"); assert titres(r) == ["Contrat.md"] and r["search"] == "sens+mots" and set(r["sources"][0]) == {"title", "passage", "text"}
+def test_autres_mots_trouves(b): b.put([BAIL, PLAT]); assert b.ask("rompre mon bail")["sources"] == []; b.prepare(); r = b.ask("rompre mon bail"); assert titres(r) == ["Contrat.md"] and r["search"] == "sens+mots" and set(r["sources"][0]) == {"title", "passage", "section", "lieu", "text"}
 def test_reference_ajoutee_sans_rien_retirer(b): b.put([BAIL, FACT, PLAT]); b.prepare(); r = b.ask("rompre mon bail 1207"); assert titres(r) == ["Contrat.md", "Compta.md"]
 def test_quatre_par_le_sens_deux_par_les_mots(b): b.put([("L%d" % i, "location fin mot%d" % i) for i in range(8)] + [("R%d" % i, "REF%d REF" % i) for i in range(4)]); b.prepare(); r = b.ask("rompre bail REF0 REF1 REF2 REF3"); assert len(r["sources"]) == 6 and sum(t[0] == "R" for t in titres(r)) == 2
 def test_hors_sujet_ecarte(b): b.put([BAIL]); b.prepare(); assert b.ask("Quel animal ?")["sources"] == []
@@ -57,15 +58,7 @@ def test_modifie_puis_efface(b):
     cs.drive_store.trash("alice", f); b.get(); assert f not in b.lignes()
 def test_menage_sans_rouvrir(b):
     d = b.put([BAIL, FACT]); b.prepare(); f = d["documents"][0]["file"]; cs.drive_store.trash("alice", f); assert f in b.lignes(); V.FABRIQUE.nettoyer(); assert f not in b.lignes() and len(b.lignes()) == 1; [cs.drive_store.delete("alice", x["file"]) for x in d["documents"]]; V.FABRIQUE.nettoyer(); assert not b.idx().chemin.exists()
-def test_menage_base_peu_utilisee_gardee(b):
-    # Comportement actuel (documentation/dossier-cache.md) : un index dont le
-    # dernier usage est ancien est conserve, pas efface. Seuls les fichiers
-    # reellement supprimes perdent leurs vecteurs (test_menage_sans_rouvrir).
-    b.put([BAIL]); b.prepare()
-    c = sqlite3.connect(b.idx().chemin)
-    c.execute("UPDATE m SET v='1' WHERE k='vu'"); c.commit(); c.close()
-    V.FABRIQUE.nettoyer()
-    assert b.idx().chemin.exists() and len(b.lignes()) == 1
+def test_index_garde_sans_limite_de_temps(b): b.put([BAIL]); b.prepare(); c = sqlite3.connect(b.idx().chemin); c.execute("UPDATE m SET v='1' WHERE k='vu'"); c.commit(); c.close(); V.FABRIQUE.nettoyer(); assert len(b.lignes()) == 1
 def test_panne_du_cloud_n_efface_rien(b, monkeypatch): b.put([BAIL]); b.prepare(); m = monkeypatch.context(); x = m.__enter__(); x.setattr(cs.drive_store, "_index", lambda u: (_ for _ in ()).throw(OSError("disque"))); V.FABRIQUE.nettoyer(); m.__exit__(None, None, None); assert len(b.lignes()) == 1
 def test_deux_membres_separes(b): b.put([BAIL]); b.prepare(); b.put([PLAT], "bob"); b.prepare("bob"); assert b.ask("rompre mon bail", "bob")["sources"] == [] and titres(b.ask("rompre mon bail")) == ["Contrat.md"] and b.idx().chemin != b.idx("bob").chemin and not set(b.lignes()) & set(b.lignes("bob"))
 def test_aucun_texte_sur_le_disque(b): b.put([("Secret-Titre", "La location prend fin MOTSECRET.")]); b.prepare(); d = b.idx().chemin.read_bytes(); assert b"MOTSECRET" not in d and b"Secret-Titre" not in d
@@ -78,8 +71,8 @@ def test_vraie_file_deux_bases_en_parallele(tmp_path, monkeypatch):
     while F.file and time.time() < fin: time.sleep(.01)
     assert not F.file and all(len(I[u].lire(set(V._cles(P[u])))) == len(P[u]) for u in P); assert f.recus.index("d0\nmot0") < f.recus.index("d2\nmot2", 32) < 40          # la petite base passe sans attendre la fin de la grande
 def test_grande_base_reste_rapide(tmp_path, monkeypatch):
-    f = Faux(); monkeypatch.setenv("PHNX_RAG_VECTORS", "1"); monkeypatch.setattr(V, "MOTEUR", f); docs = [{"title": "d%d" % i, "file": "f%d" % i, "text": " ".join("mot%d" % (i * 97 + j) for j in range(1200))} for i in range(200)]; P = K.cut(docs); I = V.Index(tmp_path, "u"); k = V._cles(P); I.lire(set()); I.ajouter(k, np.eye(len(k), V.DIM, dtype=np.float32) + 0.01)
-    t = time.time(); V.chercher(I, P, "mot5", [], lambda: P); t = time.time() - t; print(len(P), "passages", round(t * 1000), "ms"); assert len(P) > 1500 and t < 1.5
+    f = Faux(); monkeypatch.setenv("PHNX_RAG_VECTORS", "1"); monkeypatch.setenv("PHNX_RAG_TRI", "0"); monkeypatch.setattr(V, "MOTEUR", f); docs = [{"title": "d%d" % i, "file": "f%d" % i, "text": " ".join("mot%d" % (i * 97 + j) for j in range(1200))} for i in range(200)]; P = K.cut(docs); I = V.Index(tmp_path, "u"); k = V._cles(P); I.lire(set()); I.ajouter(k, np.eye(len(k), V.DIM, dtype=np.float32) + 0.01)
+    t = time.time(); V.chercher(I, P, {"genre": "simple", "requetes": ["mot5"]}, [[]], lambda: P); t = time.time() - t; print(len(P), "passages", round(t * 1000), "ms"); assert len(P) > 1500 and t < 1.5
 def test_passage_trop_long_ne_bloque_pas_les_autres(tmp_path, monkeypatch):
     import httpx
     class Etroit(Faux):

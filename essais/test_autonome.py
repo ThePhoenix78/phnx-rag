@@ -1,9 +1,9 @@
 """Essai de la version autonome : python -X utf8 essais/test_autonome.py
-Sans option : aucun modèle. Avec --reel : les quatre combinaisons, avec et sans OCR, avec et sans vecteurs (modèles installés)."""
+Sans option : aucun modèle. Avec --reel : avec et sans OCR, vecteurs et second tri (modèles installés)."""
 import os, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
-R = Path(__file__).resolve().parents[1]; D = Path(tempfile.mkdtemp(prefix="rag_essai_")); E = {**os.environ, "PYTHONUTF8": "1"}
-if "--reel" not in sys.argv: E.update(RAG_LLAMA="absent", RAG_MODELE="absent", RAG_OCR_MODELE="absent", RAG_OCR_MMPROJ="absent", RAG_OCR_LLAMA="absent")
+R = Path(__file__).resolve().parents[1]; D = Path(tempfile.mkdtemp(prefix="rag_essai_")); E = {**os.environ, "PYTHONUTF8": "1"}      # RAG_MODELE, RAG_TRI... : voir LISEZMOI
+if "--reel" not in sys.argv: E.update(RAG_LLAMA="absent", RAG_MODELE="absent", RAG_TRI="absent", RAG_OCR_MODELE="absent", RAG_OCR_MMPROJ="absent", RAG_OCR_LLAMA="absent")
 def rag(*a): p = subprocess.run([sys.executable, str(R / "rag.py"), *a], capture_output=True, text=True, encoding="utf-8", env=E); return p.returncode, p.stdout, p.stderr
 def ok(v, quoi):
     print("OK " if v else "KO ", quoi); ok.ko += not v
@@ -31,7 +31,11 @@ if "--reel" in sys.argv:
     t = time.time(); c, s, e = rag("preparer", "--dossier", str(D), "--sans-vecteurs"); ok(c == 0 and LU.exists() and "5521" in LU.read_text(encoding="utf-8"), "OCR sans vecteurs : page scannée lue (%d s)" % (time.time() - t)); print("     " + e.strip().replace("\n", "\n     "))
     c, s, e = recherche("MX-5521", "--sans-vecteurs"); ok("Recherche : mots" in s and "contrat" in s and "640" in s, "  trouvée par mots"); ok("scannée" not in e, "  plus rien à signaler")
     t = time.time(); c, s, e = rag("preparer", "--dossier", str(D)); ok(c == 0 and "OCR :" not in e, "OCR et vecteurs : scan pas relu (%d s)" % (time.time() - t)); c, s, e = recherche("Quand vient le réparateur du chauffage ?"); ok("sens+mots" in s and "contrat (OCR).txt" in s, "  page scannée trouvée par le sens")
+    if "ok      second tri" in rag("verifier")[1]:
+        c, s, e = recherche("Quand vient le réparateur du chauffage ?"); ok("sens+mots+tri" in s and "[1] contrat (OCR).txt" in s, "second tri : bon passage en tête"); c, s, e = recherche("Quand vient le réparateur du chauffage ?", "--sans-tri"); ok("Recherche : sens+mots\n" in s, "  --sans-tri")
+        c, s, e = rag("evaluer", "--dossier", str(R / "exemple/docs"), "--questions", str(R / "exemple/questions.json")); m = {l.split()[0]: l.split()[1] for l in s.splitlines() if l.startswith(("rappel", "MRR", "temps"))}; ok(c == 0 and float(m.get("rappel", 0)) > .9, "exemple mesuré : %s" % s[s.find("question(s)"):].replace("\n", " ; ")); shutil.rmtree(R / "exemple/docs/.rag", ignore_errors=True)
     LU.unlink()
+c, s, e = rag("evaluer", "--dossier", str(D), "--questions", str(R / "exemple/questions.json"), "--sans-vecteurs"); ok(c == 0 and "82 question(s)" in s, "outil de mesure")
 c, s, e = rag("demander", "--dossier", str(D), "xylophone ?"); ok("Aucun passage" in s or "--reel" in sys.argv, "hors sujet : pas d'invention")
 import httpx, socket
 with socket.socket() as k: k.bind(("127.0.0.1", 0)); port = k.getsockname()[1]

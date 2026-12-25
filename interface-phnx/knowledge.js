@@ -101,7 +101,7 @@ function suggestions(docs) {
 }
 function renderAnswer(target, text, cards) {
   target.replaceChildren();
-  for (const part of String(text).split(/(\[\d{1,2}\])/)) {
+  for (const part of String(text).replace(/\[\d{1,2}(?:\s*[,;]\s*\d{1,2})+\]/g, g => '[' + g.slice(1, -1).split(/\s*[,;]\s*/).join('][') + ']').split(/(\[\d{1,2}\])/)) {
     const m = /^\[(\d{1,2})\]$/.exec(part);
     const card = m && cards[Number(m[1]) - 1];
     if (!card) { target.append(part); continue; }
@@ -116,7 +116,7 @@ function sourceCards(sources) {
     const details = document.createElement('details'), summary = document.createElement('summary'), num = document.createElement('span'), badge = document.createElement('span'), name = document.createElement('span'), p = document.createElement('p');
     details.className = 'kb-src'; num.className = 'kb-src-num'; num.textContent = i + 1;
     const kind = kindOf(s.title); badge.className = 'kb-type kb-type-' + kind.toLowerCase(); badge.textContent = kind;
-    name.textContent = s.title + ' · passage ' + s.passage; p.textContent = s.text;
+    name.textContent = [s.title, s.lieu || 'passage ' + s.passage, s.section].filter(Boolean).join(' · '); p.textContent = s.text;
     summary.append(num, badge, name); details.append(summary, p);
     return details;
   });
@@ -127,7 +127,17 @@ function showResult(question, res) {
   const cards = sourceCards(res.sources);
   el('sources').replaceChildren(...cards);
   renderAnswer(el('answer'), res.answer, cards);
-  el('mode').hidden = !sens || res.search !== 'mots' && res.search !== 'partiel';
+  el('mode').hidden = !sens || !/^(mots|partiel)/.test(res.search || '');
+  const c = res.check || {}, faux = [...(c.nombres || []), ...(c.inconnues || []).map(n => '[' + n + ']')];
+  const avis = [];
+  if (res.enough === false) avis.push(['Vos documents ne suffisent pas pour répondre avec certitude.', '']);
+  if (faux.length) avis.push(['À vérifier, absent des passages trouvés :', ' ' + faux.join(', ')]);
+  if (res.enough !== false && res.sources.length && c.citees && !c.citees.length) avis.push(['Cette réponse ne cite aucune source : vérifiez-la dans les passages.', '']);
+  el('avis').replaceChildren(...avis.map(([t, plus]) => { const p = document.createElement('p'), s = document.createElement('span'); s.textContent = t; p.append(s); if (plus) { const v = document.createElement('span'); v.setAttribute('data-no-i18n', ''); v.textContent = plus; p.append(v); } return p; }));
+  el('avis').hidden = !avis.length;
+  const req = res.queries || [];
+  el('requetes').hidden = !req.length;
+  el('requetes-liste').replaceChildren(...req.map(q => { const li = document.createElement('li'); li.textContent = q; return li; }));
   el('result').hidden = false;
 }
 function pushHistory(question, res) {
@@ -322,7 +332,7 @@ res.raise_for_status()
 data = res.json()
 print(data["answer"])
 for s in data["sources"]:
-    print(s["title"], "passage", s["passage"])`
+    print(s["title"], s["lieu"] or s["passage"], s["section"])`
 };
 let exampleKind = 'curl', exampleKey = 'rag_VOTRE_CLE';
 function renderExample() {

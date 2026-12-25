@@ -1,4 +1,5 @@
-from conftest import auth, login
+import sys; sys.path.insert(0, "F:/video/chat_service/tests")
+from conftest import *
 from test_ai import ai  # noqa: F401
 import ai_knowledge as kb
 
@@ -19,10 +20,10 @@ def test_private_knowledge(client, ai, monkeypatch):
     assert saved.status_code == 200
     assert client.put(path, headers=alice, json=base).status_code == 409
     assert client.get(path, headers=bob).json()["documents"] == []
-    async def reply(endpoint, model, question, instructions, sources):
+    async def reply(endpoint, model, question, instructions, sources, genre='simple'):
         assert model and instructions == base["instructions"]
         assert [s["title"] for s in sources] == ["Procédure.md"]
-        return "LUNE-798 [1]"
+        return "LUNE-798 [1]", True
     monkeypatch.setattr(kb, "answer", reply)
     data = {"question":"Quel code pour Azalee ?","user":"alice"}
     assert client.post(path+"/ask", headers=bob, json=data).json()["sources"] == []
@@ -40,9 +41,9 @@ def test_instructions_only_and_bounds(client, ai, monkeypatch):
     base = dict(version=client.get(path, headers=headers).json()["version"], documents=[], instructions="Le nom du projet est Phare.")
     assert client.put(path, headers=headers, json={**base, "documents":[{"title":"X","text":"a"*180001}]}).status_code == 400
     assert client.put(path, headers=headers, json=base).status_code == 200
-    async def reply(endpoint, model, question, instructions, sources):
+    async def reply(endpoint, model, question, instructions, sources, genre='simple'):
         assert instructions == base["instructions"] and sources == []
-        return "Phare"
+        return "Phare", True
     monkeypatch.setattr(kb, "answer", reply)
     assert client.post(path+"/ask", headers=headers, json={"question":"Quel nom ?"}).json()["answer"] == "Phare"
 
@@ -73,8 +74,8 @@ def test_rag_api_keys(client, ai, monkeypatch):
     listed = client.get(path + "/keys", headers=alice).json()["keys"]
     assert len(listed) == 1 and "secret" not in listed[0] and secret not in str(listed)
     assert client.get(path + "/keys", headers=bob).json()["keys"] == []
-    async def reply(endpoint, model, question, instructions, sources):
-        return "LUNE-798 [1]"
+    async def reply(endpoint, model, question, instructions, sources, genre='simple'):
+        return "LUNE-798 [1]", True
     monkeypatch.setattr(kb, "answer", reply)
     q = {"question": "Quel code pour Azalee ?"}
     assert client.post(public, json=q).status_code == 401
@@ -117,9 +118,9 @@ def test_rag_cloud_folder_and_isolation(client, ai, monkeypatch):
     names = [i["name"] for i in client.get("/api/drive/items?folder=" + folder, headers=auth(alice)).json()["items"]]
     assert "Horaires.md" in names
     seen = []
-    async def reply(endpoint, model, question, instructions, sources):
+    async def reply(endpoint, model, question, instructions, sources, genre='simple'):
         seen.extend(s["text"] for s in sources)
-        return "ok"
+        return "ok", True
     monkeypatch.setattr(kb, "answer", reply)
     for k in client.get(path + "/keys", headers=auth(alice)).json()["keys"]:
         client.delete(path + "/keys/" + k["id"], headers=auth(alice))

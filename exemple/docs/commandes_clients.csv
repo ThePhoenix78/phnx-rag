@@ -1,0 +1,121 @@
+Commande;Client;Ouvrage;Montant HT;Statut;Semaine de pose
+CC-25000;Besson Rezé;Fenêtres;3980,67;Facturée;S49
+CC-25007;Evain Orvault;Terrasse;21829,11;Posée;S38
+CC-25014;Hervé Vertou;Cuisine;2343,64;Facturée;S24
+CC-25021;Lucas Couëron;Porte d'entrée;7847,14;En attente;S45
+CC-25028;Ollivier Carquefou;Placards;16393,77;En attente;S18
+CC-25035;Riou Bouguenais;Escalier;4291,15;Facturée;S33
+CC-25042;Urvoy Sautron;Fenêtres;15998,65;Facturée;S24
+CC-25049;Cadiou Pornic;Terrasse;2685,79;Facturée;S07
+CC-25056;Fouchard Clisson;Cuisine;6898,06;En attente;S48
+CC-25063;Jaouen Ancenis;Porte d'entrée;16779,57;En attente;S49
+CC-25070;Maheux Rezé;Placards;10882,33;En fabrication;S22
+CC-25077;Perrin Orvault;Escalier;13581,54;Facturée;S10
+CC-25084;Salaün Vertou;Fenêtres;3015,44;En fabrication;S10
+CC-25091;Aubry Couëron;Terrasse;23373,75;Posée;S30
+CC-25098;Delorme Carquefou;Cuisine;17793,08;En fabrication;S04
+CC-25105;Guillou Bouguenais;Porte d'entrée;12973,33;En fabrication;S39
+CC-25112;Kervella Sautron;Placards;4403,28;En attente;S48
+CC-25119;Nédélec Pornic;Escalier;1752,08;Posée;S05
+CC-25126;Quéméner Clisson;Fenêtres;891,49;Posée;S26
+CC-25133;Thébault Ancenis;Terrasse;22938,82;Posée;S11
+CC-25140;Besson Rezé;Cuisine;20928,19;En fabrication;S14
+CC-25147;Evain Orvault;Porte d'entrée;24503,47;Facturée;S05
+CC-25154;Hervé Vertou;Placards;23850,25;Posée;S12
+CC-25161;Lucas Couëron;Escalier;11056,71;Facturée;S25
+CC-25168;Ollivier Carquefou;Fenêtres;15882,51;Facturée;S46
+CC-25175;Riou Bouguenais;Terrasse;6657,56;Posée;S11
+CC-25182;Urvoy Sautron;Cuisine;4709,92;En attente;S03
+CC-25189;Cadiou Pornic;Porte d'entrée;17712,18;Facturée;S22
+CC-25196;Fouchard Clisson;Placards;16773,15;En attente;S15
+CC-25203;Jaouen Ancenis;Escalier;19223,24;Posée;S09
+CC-25210;Maheux Rezé;Fenêtres;16750,26;En fabrication;S49
+CC-25217;Perrin Orvault;Terrasse;4521,76;Facturée;S47
+CC-25224;Salaün Vertou;Cuisine;15384,58;Posée;S22
+CC-25231;Aubry Couëron;Porte d'entrée;15763,47;En attente;S05
+CC-25238;Delorme Carquefou;Placards;14368,48;En attente;S27
+CC-25245;Guillou Bouguenais;Escalier;8247,51;En attente;S32
+CC-25252;Kervella Sautron;Fenêtres;14947,52;Facturée;S38
+CC-25259;Nédélec Pornic;Terrasse;2012,92;Facturée;S09
+CC-25266;Quéméner Clisson;Cuisine;10627,78;En fabrication;S09
+CC-25273;Thébault Ancenis;Porte d'entrée;18034,27;Posée;S21
+CC-25280;Besson Rezé;Placards;20981,16;Facturée;S16
+CC-25287;Evain Orvault;Escalier;16572,52;Posée;S05
+CC-25294;Hervé Vertou;Fenêtres;19550,00;Facturée;S09
+CC-25301;Lucas Couëron;Terrasse;12764,49;Facturée;S14
+CC-25308;Ollivier Carquefou;Cuisine;6549,83;Facturée;S08
+CC-25315;Riou Bouguenais;Porte d'entrée;12716,83;En fabrication;S09
+CC-25322;Urvoy Sautron;Placards;7438,53;Facturée;S46
+CC-25329;Cadiou Pornic;Escalier;13869,50;Facturée;S43
+CC-25336;Fouchard Clisson;Fenêtres;15225,18;En fabrication;S41
+CC-25343;Jaouen Ancenis;Terrasse;17630,74;En fabrication;S06
+CC-25350;Maheux Rezé;Cuisine;15283,37;Facturée;S31
+CC-25357;Perrin Orvault;Porte d'entrée;2225,77;Posée;S33
+CC-25364;Salaün Vertou;Placards;17210,10;En attente;S45
+CC-25371;Aubry Couëron;Escalier;4198,20;En attente;S20
+CC-25378;Delorme Carquefou;Fenêtres;13212,48;En attente;S36
+CC-25385;Guillou Bouguenais;Terrasse;10569,28;En attente;S46
+CC-25392;Kervella Sautron;Cuisine;12583,92;Posée;S16
+CC-25399;Nédélec Pornic;Porte d'entrée;19627,64;Facturée;S07
+CC-25406;Quéméner Clisson;Placards;9990,29;Facturée;S42
+CC-25413;Thébault Ancenis;Escalier;4508,86;En attente;S03
+CC-25420;Besson Rezé;Fenêtres;2382,24;Facturée;S26
+CC-25427;Evain Orvault;Terrasse;1548,50;Posée;S09
+CC-25434;Hervé Vertou;Cuisine;19650,58;En fabrication;S20
+CC-25441;Lucas Couëron;Porte d'entrée;3620,93;Posée;S04
+CC-25448;Ollivier Carquefou;Placards;12685,67;Posée;S10
+CC-25455;Riou Bouguenais;Escalier;16717,55;En attente;S45
+CC-25462;Urvoy Sautron;Fenêtres;24839,60;Posée;S19
+CC-25469;Cadiou Pornic;Terrasse;13909,05;Facturée;S31
+CC-25476;Fouchard Clisson;Cuisine;22671,57;Facturée;S43
+CC-25483;Jaouen Ancenis;Porte d'entrée;23510,06;En attente;S33
+CC-25490;Maheux Rezé;Placards;19075,35;Posée;S35
+CC-25497;Perrin Orvault;Escalier;13344,88;Posée;S17
+CC-25504;Salaün Vertou;Fenêtres;20744,88;En attente;S15
+CC-25511;Aubry Couëron;Terrasse;10284,15;En fabrication;S39
+CC-25518;Delorme Carquefou;Cuisine;3800,82;Posée;S02
+CC-25525;Guillou Bouguenais;Porte d'entrée;20543,06;Facturée;S48
+CC-25532;Kervella Sautron;Placards;13523,76;Facturée;S19
+CC-25539;Nédélec Pornic;Escalier;21996,14;Posée;S26
+CC-25546;Quéméner Clisson;Fenêtres;11774,69;En attente;S41
+CC-25553;Thébault Ancenis;Terrasse;23239,61;Posée;S02
+CC-25560;Besson Rezé;Cuisine;16560,98;Posée;S36
+CC-25567;Evain Orvault;Porte d'entrée;24441,45;En attente;S04
+CC-25574;Hervé Vertou;Placards;18977,15;En attente;S38
+CC-25581;Lucas Couëron;Escalier;23304,09;En fabrication;S26
+CC-25588;Ollivier Carquefou;Fenêtres;18448,54;Facturée;S35
+CC-25595;Riou Bouguenais;Terrasse;7235,74;Facturée;S24
+CC-25602;Urvoy Sautron;Cuisine;10896,26;Posée;S36
+CC-25609;Cadiou Pornic;Porte d'entrée;19893,77;En attente;S35
+CC-25616;Fouchard Clisson;Placards;10985,90;Posée;S48
+CC-25623;Jaouen Ancenis;Escalier;22335,45;En fabrication;S20
+CC-25630;Maheux Rezé;Fenêtres;15416,05;En attente;S36
+CC-25637;Perrin Orvault;Terrasse;5600,03;En attente;S20
+CC-25644;Salaün Vertou;Cuisine;2166,79;Posée;S40
+CC-25651;Aubry Couëron;Porte d'entrée;13520,88;En fabrication;S20
+CC-25658;Delorme Carquefou;Placards;2166,52;Facturée;S45
+CC-25665;Guillou Bouguenais;Escalier;21697,89;En attente;S37
+CC-25672;Kervella Sautron;Fenêtres;8833,65;Posée;S11
+CC-25679;Nédélec Pornic;Terrasse;15181,09;En attente;S29
+CC-25686;Quéméner Clisson;Cuisine;840,52;En attente;S50
+CC-25693;Thébault Ancenis;Porte d'entrée;5590,60;Posée;S25
+CC-25700;Besson Rezé;Placards;22961,57;Facturée;S44
+CC-25707;Evain Orvault;Escalier;23154,88;En fabrication;S21
+CC-25714;Hervé Vertou;Fenêtres;6346,71;En attente;S24
+CC-25721;Lucas Couëron;Terrasse;20029,97;En fabrication;S28
+CC-25728;Ollivier Carquefou;Cuisine;23008,51;Posée;S11
+CC-25735;Riou Bouguenais;Porte d'entrée;20874,03;Facturée;S08
+CC-25742;Urvoy Sautron;Placards;8747,05;Posée;S03
+CC-25749;Cadiou Pornic;Escalier;19371,09;En attente;S32
+CC-25756;Fouchard Clisson;Fenêtres;20854,36;En attente;S08
+CC-25763;Jaouen Ancenis;Terrasse;17765,70;Posée;S31
+CC-25770;Maheux Rezé;Cuisine;21108,13;Posée;S15
+CC-25777;Perrin Orvault;Porte d'entrée;10937,67;Facturée;S35
+CC-25784;Salaün Vertou;Placards;13633,50;Facturée;S37
+CC-25791;Aubry Couëron;Escalier;4465,51;Facturée;S41
+CC-25798;Delorme Carquefou;Fenêtres;23870,92;Posée;S47
+CC-25805;Guillou Bouguenais;Terrasse;12848,23;En attente;S31
+CC-25812;Kervella Sautron;Cuisine;8330,64;Posée;S45
+CC-25819;Nédélec Pornic;Porte d'entrée;9931,84;En fabrication;S50
+CC-25826;Quéméner Clisson;Placards;1137,79;Facturée;S10
+CC-25833;Thébault Ancenis;Escalier;6696,02;En attente;S02

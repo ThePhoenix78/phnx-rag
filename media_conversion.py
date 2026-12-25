@@ -23,7 +23,10 @@ class ResourceJob:
             raise ValueError('Limite de processus invalide.')
         self.handle=None;self.memory_bytes=memory_bytes;self.active_processes=active_processes
     def attach(self,process):
-        if os.name!='nt':return
+        if os.name!='nt':      # version autonome : un gardien arrête le moteur si ce programme meurt, même tué
+            import sys
+            self.garde=subprocess.Popen([sys.executable,'-I','-c','import os,sys;sys.stdin.buffer.read()\ntry:os.kill(int(sys.argv[1]),9)\nexcept OSError:pass',str(process.pid)],stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+            return
         import ctypes as c
         from ctypes import wintypes as w
         class BASIC(c.Structure):
@@ -41,6 +44,8 @@ class ResourceJob:
         if not self.handle or not k.SetInformationJobObject(self.handle,9,c.byref(limits),c.sizeof(limits)) or not k.AssignProcessToJobObject(self.handle,w.HANDLE(int(process._handle))):
             process.kill();process.wait();self.close();raise MediaConversionError('Impossible de limiter les ressources de conversion.')
     def close(self):
+        g=getattr(self,'garde',None)
+        if g:self.garde=None;g.kill();g.wait();g.stdin.close()
         if self.handle:self.k.CloseHandle(self.handle);self.handle=None
 
 def _run(args,timeout,output=None,limit=None,capture=False):
