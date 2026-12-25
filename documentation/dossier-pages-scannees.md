@@ -55,7 +55,7 @@ Rejouer : `TOUT=1 bash essai.sh`, `python temoins.py COPIE`.
 ## Note du 24/12/2026
 Reconstruite et rejouée sur les fichiers EN SERVICE (F01, D02, recherche par le sens posés à 14 h 55) : service et qualité 31, assistant 16, branchement 12, suites voisines 113, base documentaire 16.
 
-## Révision 2, après le refus de revue-sonnet56-e02e03 (24/12/2026)
+## Révision 2, après le refus de la relecture (24/12/2026)
 | Défaut (tous fondés) | Correction |
 |---|---|
 | Le texte inventé d'une page illisible était écrit dans le PDF cherchable | couche invisible laissée vide pour cette page |
@@ -67,7 +67,7 @@ Reconstruite et rejouée sur les fichiers EN SERVICE (F01, D02, recherche par le
 Nouveaux essais : `test_pdf_cherchable_sans_invention`, `test_refus_bavard`, `test_pont_reponse_ratee`, `test_texte_a_verifier_marque`, `test_police_peu_abimee`.
 Limite gardée : une page « à vérifier » entre dans le PDF cherchable sans marque visible (le PDF n'a pas d'endroit pour le dire).
 
-## Révision 3 (24/12/2026), après le refus de revue-sonnet56-e02e03 (fondé)
+## Révision 3 (24/12/2026), après le refus de la relecture (fondé)
 - Une vraie page courte commençant comme un refus (« Je ne peux pas venir lundi… ») était jetée. Son texte est maintenant gardé, avec la marque « à vérifier ». Seule une phrase courte, sans chiffre, qui parle de lire une image est écartée.
 - La dernière lecture des pages est réessayée (4 fois) avant d'abandonner.
 - Reste : certains refus du modèle, formulés autrement, passent encore pour du texte « à vérifier » ou « lu ».

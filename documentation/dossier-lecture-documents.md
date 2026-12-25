@@ -53,7 +53,7 @@ Rejouer : `essai.sh`, `suites.sh` (15 min), `chat.sh`, `temoins.sh`.
 ## Note du 24/12/2026
 Reconstruite et rejouée sur les fichiers EN SERVICE (F01, D02, recherche par le sens posés à 14 h 55) : 73 témoins de lecture, suites de l'assistant identiques à celles du service, chat 34/34 avec la recherche par le sens en place.
 
-## Révision 2, après le refus de revue-sonnet56-e02e03 (24/12/2026)
+## Révision 2, après le refus de la relecture (24/12/2026)
 Erreur de la note précédente : « suites identiques » était écrit alors que ma relance avait été coupée avant la fin. Refaite en entier (`preuves/suites_*.txt`).
 | Défaut (tous fondés) | Correction |
 |---|---|

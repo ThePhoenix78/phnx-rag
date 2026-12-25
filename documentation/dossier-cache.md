@@ -19,7 +19,7 @@ Fichiers : `ai_knowledge.py`, `rag_vector.py`, `drive.py`. Relance : chat. Retou
 Essais : `bash essai.sh` (`RAG_REEL=1` : vrai moteur), `python temoins.py`, `python mesure.py COPIE|service`.
 Limites : mesure sur documents inventés. E02/E03 modifient aussi `ai_knowledge.py` : à reconstruire par-dessus.
 
-## Révision 2, après le refus de revue-sonnet56 (fondé)
+## Révision 2, après le refus de la relecture (fondé)
 - Document illisible un instant (LibreOffice arrêté, antivirus) : il restait écarté. Maintenant ses vecteurs sont gardés, la base est relue après une minute, et le fond réessaie cinq fois.
 - Compte supprimé pendant le calcul : rien n'est recréé. Ancienne base jamais recopiée : le fond n'y touche plus. Démarrage : une minute d'attente, puis une base à la fois.
 - `PHNX_RAG_VECTORS=0` : pas de préparation en fond ; un texte retiré reste en mémoire jusqu'à la lecture suivante, sans jamais être servi.

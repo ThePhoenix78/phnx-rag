@@ -24,7 +24,7 @@ agent-01 · 23/12/2026. Demandé par le propriétaire (« intègre BGE-M3 et gar
 - Phrase fixe « aucun passage » : français ou anglais seulement.
 - `preuves/reponses.txt` date d'avant cet ajout : les 28 questions n'ont pas été rejouées, seulement 20 de `langue.txt`, dont 2 sans réponse (refus corrects).
 
-## Contre-expertise (revue-sonnet56, 24/12/2026) : VALIDE avec réserves, traitées
+## Contre-expertise (la relecture, 24/12/2026) : VALIDE avec réserves, traitées
 - Un passage trop long pour le moteur (caractères rares) bloquait toute la préparation du membre : il est maintenant raccourci, au pire laissé à la recherche par mots.
 - La page disait « n'était pas prête » quand la recherche par le sens est coupée exprès : corrigé.
 - « Rien n'est retiré » était trop fort : précisé plus haut.
