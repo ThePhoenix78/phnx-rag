@@ -5,8 +5,8 @@ from pathlib import Path
 R = Path(__file__).resolve().parents[1]; D = Path(tempfile.mkdtemp(prefix="rag_essai_")); E = {**os.environ, "PYTHONUTF8": "1"}      # RAG_MODELE, RAG_TRI... : voir LISEZMOI
 if "--reel" not in sys.argv: E.update(RAG_LLAMA="absent", RAG_MODELE="absent", RAG_TRI="absent", RAG_OCR_MODELE="absent", RAG_OCR_MMPROJ="absent", RAG_OCR_LLAMA="absent")
 def rag(*a): p = subprocess.run([sys.executable, str(R / "rag.py"), *a], capture_output=True, text=True, encoding="utf-8", env=E); return p.returncode, p.stdout, p.stderr
-def ok(v, quoi):
-    print("OK " if v else "KO ", quoi); ok.ko += not v
+def ok(v, quoi, *vu):
+    print("OK " if v else "KO ", quoi, *([] if v else vu)); ok.ko += not v
 ok.ko = 0
 import docx, openpyxl
 d = docx.Document(); d.add_paragraph("La location prend fin par lettre recommandée, avec un préavis de trois mois."); d.save(D / "bail.docx")
@@ -52,4 +52,47 @@ try:
 finally:
     if os.name == "nt": subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)        # un « venv » lance deux processus
     p.kill(); p.wait(); time.sleep(.5); shutil.rmtree(D, ignore_errors=True)
+# liens entre documents, avec un faux modèle de discussion
+import json, threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+D = Path(tempfile.mkdtemp(prefix="rag_liens_")); (D / "cr.md").write_text("Compte rendu, projet Atlas\n\nLe planning est tenu avec Primavera.", encoding="utf-8"); (D / "contrat.md").write_text("Nordex fournit Primavera.", encoding="utf-8"); LUS = []
+class Faux(BaseHTTPRequestHandler):
+    def do_POST(s):
+        q = json.loads(s.rfile.read(int(s.headers["content-length"]))); u = q["messages"][1]["content"]; LUS.append(u)
+        t = json.dumps({"1": [["Atlas", "projet", "UTILISE", "Primavera", "produit"]] if "Atlas" in u else [["Nordex", "organisation", "FOURNIT", "Primavera", "produit"], ["Zeus", "personne", "DIRIGE", "Primavera", "produit"]]})
+        s.send_response(200); s.end_headers(); s.wfile.write(("data: " + json.dumps({"choices": [{"delta": {"content": t}}]}) + "\n\ndata: [DONE]\n\n").encode())
+    def log_message(s, *a): pass
+m = HTTPServer(("127.0.0.1", 0), Faux); threading.Thread(target=m.serve_forever, daemon=True).start(); E["RAG_LLM_URL"] = "http://127.0.0.1:%d/v1" % m.server_port
+c, s, e = rag("preparer", "--dossier", str(D)); ok(not LUS, "sans --liens : le modèle n'est pas appelé"); c, s, e = rag("preparer", "--dossier", str(D), "--liens"); ok(c == 0 and "2/2 passages" in e and len(LUS) == 2, "liens préparés")
+c, s, e = rag("liens", "--dossier", str(D), "primavera"); ok("Atlas — utilise — Primavera   [cr.md]" in s and "Nordex — fournit — Primavera   [contrat.md]" in s, "les deux documents sont reliés"); ok("Zeus" not in s, "nom absent du document : écarté")
+rag("preparer", "--dossier", str(D), "--liens"); ok(len(LUS) == 2, "rien n'est relu si rien ne change"); (D / "contrat.md").unlink(); c, s, e = rag("liens", "--dossier", str(D), "primavera"); ok("Atlas" in s and "Nordex" not in s, "document retiré : son lien disparaît")
+c, s, e = rag("liens", "--dossier", str(D), "primavera", "--sans-liens"); ok(c == 1, "liens coupés"); E["RAG_LLM_URL"] = "http://192.0.2.1/v1"; (D / "b.md").write_text("Autre.", encoding="utf-8"); c, s, e = rag("preparer", "--dossier", str(D), "--liens"); ok("non préparés" in e, "modèle hors de la machine : refusé"); m.shutdown(); shutil.rmtree(D, ignore_errors=True)
+# plusieurs questions en même temps : le nombre permis, chacun son tour, réponse gardée
+D = Path(tempfile.mkdtemp(prefix="rag_file_")); (D / "bail.md").write_text("Le loyer est de 950 euros. Le préavis est de trois mois.", encoding="utf-8"); ICI, PIC, NB, VR = [0], [0], [0], threading.Lock()
+class Lent(BaseHTTPRequestHandler):
+    def do_POST(s):
+        s.rfile.read(int(s.headers["content-length"]))
+        with VR: ICI[0] += 1; NB[0] += 1; PIC[0] = max(PIC[0], ICI[0])
+        time.sleep(.6)
+        with VR: ICI[0] -= 1
+        t = json.dumps({"choices": [{"message": {"content": "950 euros [1]."}}]}).encode(); s.send_response(200); s.send_header("content-length", str(len(t))); s.end_headers(); s.wfile.write(t)
+    def log_message(s, *a): pass
+from http.server import ThreadingHTTPServer
+m2 = ThreadingHTTPServer(("127.0.0.1", 0), Lent); threading.Thread(target=m2.serve_forever, daemon=True).start(); E["RAG_LLM_URL"] = "http://127.0.0.1:%d/v1" % m2.server_port
+for n in (1, 2):
+    with socket.socket() as k: k.bind(("127.0.0.1", 0)); port = k.getsockname()[1]
+    u = "http://127.0.0.1:%d" % port; PIC[0] = 0; p = subprocess.Popen([sys.executable, str(R / "rag.py"), "serveur", "--dossier", str(D), "--port", str(port), "--sans-vecteurs"] + (["--paralleles", "2"] if n == 2 else []), env=E)
+    try:
+        for _ in range(80):
+            try: httpx.get(u + "/knowledge"); break
+            except httpx.HTTPError: time.sleep(.25)
+        res = []; f = [threading.Thread(target=lambda i=i: res.append(httpx.post(u + "/knowledge/ask", headers=h, json={"question": "Quel loyer %d ?" % i, "suivi": "question-%d" % i}, timeout=60).json())) for i in range(4)]; [x.start() for x in f]
+        vus = []
+        for _ in range(12): vus.append(httpx.get(u + "/knowledge/queue?suivi=question-3", headers=h).json()); time.sleep(.1)
+        [x.join() for x in f]; ok(len(res) == 4 and all(x.get("answer") == "950 euros [1]." for x in res) and PIC[0] == n, "%d à la fois, quatre réponses" % n, (PIC, res[:1])); ok(any(x["etat"] in ("attente", "redaction") for x in vus), "place affichée", vus)
+        a = NB[0]; r = httpx.post(u + "/knowledge/ask", headers=h, json={"question": "quel loyer 1"}, timeout=60).json(); ok(r["cached"] and NB[0] == a, "réponse gardée"); (D / "bail.md").write_text("Le loyer est de 990 euros %d." % n, encoding="utf-8"); time.sleep(.3)
+        r = httpx.post(u + "/knowledge/ask", headers=h, json={"question": "quel loyer 1"}, timeout=60).json(); ok(not r["cached"] and NB[0] == a + 1, "document changé : réponse refaite")
+    finally:
+        if os.name == "nt": subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+        p.kill(); p.wait()
 print("Terminé, %d échec(s)" % ok.ko); sys.exit(bool(ok.ko))

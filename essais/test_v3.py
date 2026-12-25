@@ -104,7 +104,7 @@ def test_marqueur_seulement_au_debut(monkeypatch):
 def test_tri_repli_processeur_et_verrou(monkeypatch, tmp_path):
     T = V.Trieur(); vus = []; monkeypatch.setattr(V, "CARTE", "auto"); monkeypatch.setattr(V, "carte", lambda: "GPU-x")
     def lancer(s): s.sur = s._sur(); vus.append(s.sur); (_ for _ in ()).throw(OSError()) if s.sur else None
-    monkeypatch.setattr(V.Moteur, "_lancer", lancer); T._lancer(); assert vus == ["GPU-x", None] and not T.force
+    monkeypatch.setattr(V.Moteur, "_demarrer", lancer); T._lancer(); assert vus == ["GPU-x", None] and not T.force; vus.clear(); V.Moteur()._lancer(); assert vus == ["GPU-x", None]
     v = tmp_path / "v"; v.write_text("x"); monkeypatch.setattr(V, "VERROU_GPU", str(v)); T.sur, T.url = "GPU-x", "u"; n = []; T.arreter = lambda: n.append(1); T._demande = lambda q, d: [1.0]; T.noter("q", ["a"]); assert n == [1]
 def test_tri_passage_trop_dense(monkeypatch):
     import httpx; T = V.Trieur(); vus = []
@@ -113,3 +113,8 @@ def test_tri_passage_trop_dense(monkeypatch):
 @pytest.mark.skipif(not os.environ.get("RAG_REEL"), reason="moteur réel")
 def test_trieur_reel_passages_denses(monkeypatch):
     monkeypatch.setattr(V, "CARTE", "auto"); T = V.Trieur(); r = T.noter("Q" * 1500, ["".join(str(i * 7919 % 10) for i in range(2000)), "漢字" * 1000, "court"]); assert len(r) == 3; t = time.time(); T.noter("prix ?", ["mot " * 400] * 12); print("12 passages", round(time.time() - t, 1), "s"); T.arreter()
+def test_vecteurs_rendent_la_carte(monkeypatch, tmp_path):
+    M = V.Moteur(); n = []; v = tmp_path / "v"; monkeypatch.setattr(V, "VERROU_GPU", str(v)); monkeypatch.setattr(M, "_demande", lambda *a: "ok"); monkeypatch.setattr(M, "arreter", lambda: n.append(1)); M.sur, M.url = "GPU-x", "u"; assert M.vecteurs(["a"]) == "ok" and not n; v.write_text("x"); M.vecteurs(["a"]); assert n == [1]; M.sur = None; M.vecteurs(["a"]); assert n == [1]
+def test_nombre_de_sources_reglable():
+    import subprocess, sys as S; f = lambda v: subprocess.run([S.executable, "-c", "import sys; sys.path.insert(0, %r); import rag_vector as V; r = V.RENDUS; print(r['simple'], r['reference'], r['complexe'], r['large'])" % next((d for d in (os.path.join(os.environ.get("PHNX_D04", "?"), "video", "chat_service"),) if os.path.isdir(d)), os.path.dirname(V.__file__))], env={**os.environ, "CHAT_RAG_SOURCES": v}, capture_output=True, text=True).stdout.split()
+    assert f("10, 14,20") == ["10", "10", "14", "20"] and f("") == f("0,5,5") == f("abc") == ["6", "6", "8", "12"]

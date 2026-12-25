@@ -2,6 +2,8 @@
 
   python rag.py verifier                          ce qui est installé, ce qui manque
   python rag.py preparer   --dossier DOCS         lit les documents, les pages scannées (OCR), et calcule les vecteurs
+  python rag.py preparer   --dossier DOCS --liens   en plus, relie les noms d'un document à l'autre (le modèle de discussion lit chaque passage une fois)
+  python rag.py liens      --dossier DOCS "nom"     tout ce qui est relié à un nom, avec le document qui l'écrit
   python rag.py chercher   --dossier DOCS "question"   passages trouvés (aucun modèle de discussion nécessaire)
   python rag.py demander   --dossier DOCS "question"   réponse rédigée, avec ses sources
   python rag.py serveur    --dossier DOCS [--port 8765]  API HTTP locale + préparation automatique
@@ -9,10 +11,11 @@
   python rag.py compte     --dossier DOCS liste | retirer NOM
   python rag.py evaluer    --dossier DOCS --questions q.json [--reponses]   mesure la recherche sur vos propres questions
 
-OCR, recherche par le sens et second tri sont facultatifs : sans leur modèle, ou avec --sans-ocr, --sans-vecteurs, --sans-tri, le reste marche.
+OCR, recherche par le sens, second tri et recherches enchaînées sont facultatifs : sans leur modèle, ou avec --sans-ocr, --sans-vecteurs, --sans-tri, --sans-enchainement, le reste marche.
+Le graphe de liens est coupé par défaut : ajoutez --liens à chaque commande, ou RAG_LIENS=1.
 
 Réglages (variables d'environnement) : RAG_MODELE, RAG_LLAMA, RAG_TRI, RAG_TRI_CARTE, RAG_OCR_MODELE, RAG_OCR_MMPROJ, RAG_OCR_LLAMA, RAG_OCR_CARTE, RAG_LLM_URL,
-RAG_LLM_MODELE, RAG_JETON. Voir LISEZMOI.md."""
+RAG_LLM_MODELE, RAG_LIENS, RAG_LIENS_CALME, RAG_SOURCES, RAG_PARALLELE, RAG_JETON. Voir LISEZMOI.md."""
 import argparse
 import asyncio
 import importlib.util
@@ -34,6 +37,8 @@ def reglages():
     os.environ["CHAT_RAG_TRI"] = os.environ.get("RAG_TRI") or str(ICI / "modeles" / "bge-reranker-v2-m3-Q8_0.gguf")
     os.environ["CHAT_RAG_CARTE"] = os.environ.get("RAG_TRI_CARTE") or "auto"
     os.environ.setdefault("CHAT_RAG_VERROU_GPU", "")
+    os.environ["CHAT_RAG_GRAPHE_CALME"] = os.environ.get("RAG_LIENS_CALME") or "120"       # secondes sans question avant de lire un passage
+    os.environ["CHAT_RAG_SOURCES"] = os.environ.get("RAG_SOURCES") or ""       # « 10,14,20 » : plus de passages donnés au modèle
     exe = os.environ.get("RAG_LLAMA") or shutil.which("llama-server") or ""
     if not exe:
         exe = next((str(p) for p in (ICI / "llama.cpp").rglob("llama-server*") if p.suffix in ("", ".exe")), "") if (ICI / "llama.cpp").is_dir() else ""
@@ -91,9 +96,13 @@ def verifier():
     return 0 if ok else 1
 
 
-def ouvrir(dossier, ocr=True, vecteurs=True, lire_scans=True, tri=True):
+def ouvrir(dossier, ocr=True, vecteurs=True, lire_scans=True, tri=True, liens=False, enchaine=True, paralleles=0, cache=True):
     """`lire_scans` : faux pour une simple question, qui ne doit pas attendre des minutes d'OCR."""
     reglages()
+    if paralleles or os.environ.get("RAG_PARALLELE"):
+        os.environ["CHAT_RAG_PARALLELE"] = str(paralleles or os.environ["RAG_PARALLELE"])
+    if not cache:
+        os.environ["CHAT_RAG_CACHE"] = "0"
     import ai_knowledge as K, ocr_local as O, rag_ocr as R, rag_vector as V
     from drive import FolderStore
     from droits import Droits
@@ -101,6 +110,9 @@ def ouvrir(dossier, ocr=True, vecteurs=True, lire_scans=True, tri=True):
     lecture_simple.installer()
     if not tri:
         os.environ["PHNX_RAG_TRI"] = "0"
+    os.environ["PHNX_RAG_GRAPH"] = "1" if liens else "0"
+    if not enchaine:
+        os.environ["PHNX_RAG_CHAINE"] = "0"
     if not vecteurs or not sens_pret():
         os.environ["PHNX_RAG_VECTORS"] = "0"
     externe = bool(os.environ.get("CHAT_OCR_URL"))                          # service OCR de Phnx déjà installé ailleurs
@@ -132,6 +144,26 @@ def preparer(K, V, lib):
     while passages and not V.FABRIQUE.tour(idx, lambda: lib.passages("local")):
         print("  vecteurs... %d s" % (time.time() - t), file=sys.stderr)
     return base
+
+
+def relier(lib):
+    """Lit chaque passage nouveau avec le modèle de discussion et note les liens entre noms. Peut être interrompu : reprend où il en était."""
+    import httpx, rag_graph as G
+    b, g, relire, t = G.Batisseur(), lib.graphe("local"), lambda: lib.passages("local"), time.time()
+    b.configurer(modele, llm())
+    if not G.actif():
+        return
+    import ai_knowledge as K
+    try:
+        K._local(llm())
+        while True:
+            fini = b.tour(g, relire)
+            v, faits, total = G.vue(g, relire())
+            print("  liens : %d/%d passages, %d noms, %d liens, %d s" % (faits, total, len(v.genre), sum(map(len, v.voisins.values())) // 2, time.time() - t), file=sys.stderr, flush=True)
+            if fini:
+                return
+    except (httpx.HTTPError, K.HTTPException) as e:
+        print("Liens non préparés, modèle de discussion injoignable ou non local (%s, RAG_LLM_URL) : %s" % (llm(), type(e).__name__), file=sys.stderr)
 
 
 def ou(p):
@@ -241,24 +273,35 @@ def evaluer(K, lib, base, fichier, reponses):
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("action", choices=["verifier", "preparer", "chercher", "demander", "serveur", "compte", "evaluer"]); a.add_argument("question", nargs="?"); a.add_argument("nom", nargs="?")
+    a.add_argument("action", choices=["verifier", "preparer", "chercher", "demander", "liens", "serveur", "compte", "evaluer"]); a.add_argument("question", nargs="?"); a.add_argument("nom", nargs="?")
     a.add_argument("--acces"); a.add_argument("--ecrire", action="store_true"); a.add_argument("--questions"); a.add_argument("--reponses", action="store_true"); a.add_argument("--sans-tri", action="store_true")
     a.add_argument("--dossier"); a.add_argument("--port", type=int, default=8765)
-    a.add_argument("--sans-ocr", action="store_true"); a.add_argument("--sans-vecteurs", action="store_true"); x = a.parse_intermixed_args()
+    a.add_argument("--sans-ocr", action="store_true"); a.add_argument("--sans-vecteurs", action="store_true"); a.add_argument("--liens", action="store_true"); a.add_argument("--sans-liens", action="store_true"); a.add_argument("--sans-enchainement", action="store_true"); a.add_argument("--sans-cache", action="store_true"); a.add_argument("--paralleles", type=int, default=0, choices=range(0, 9), metavar="N"); x = a.parse_intermixed_args()
     for f in (sys.stdout, sys.stderr):
         f.reconfigure(encoding="utf-8", errors="replace")
     if x.action == "verifier":
         return verifier()
-    if not x.dossier or x.action in ("chercher", "demander") and not x.question or x.action == "evaluer" and not x.questions:
-        a.error("--dossier est requis, et une question pour chercher ou demander, ou --questions pour evaluer")
+    if not x.dossier or x.action in ("chercher", "demander", "liens") and not x.question or x.action == "evaluer" and not x.questions:
+        a.error("--dossier est requis, et une question pour chercher ou demander, un nom pour liens, ou --questions pour evaluer")
     if x.action == "compte":
         return compte(x, x.dossier)
-    K, V, store, lib = ouvrir(x.dossier, not x.sans_ocr, not x.sans_vecteurs, x.action in ("preparer", "serveur"), not x.sans_tri)
+    K, V, store, lib = ouvrir(x.dossier, not x.sans_ocr, not x.sans_vecteurs, x.action in ("preparer", "serveur"), not x.sans_tri, (x.liens or x.action == "liens" or os.environ.get("RAG_LIENS") == "1") and not x.sans_liens, not x.sans_enchainement, x.paralleles, not x.sans_cache and x.action != "evaluer")
     import ocr_local as O
     try:
         if x.action == "serveur":
             return serveur(K, V, store, lib, x.port)
+        if x.action == "liens":
+            import rag_graph as G
+            r = G.explorer(lib.graphe("local"), lib.passages("local"), x.question) if G.actif() else None
+            if not r or not r["liens"]:
+                print("Aucun lien pour ce nom. Les liens se préparent avec : python rag.py preparer --dossier D --liens"); return 1
+            print(r["nom"] + " (" + r["genre"] + ")")
+            for l in r["liens"]:
+                print("  %s — %s — %s   [%s]" % (l["de"], l["relation"], l["vers"], ", ".join(z for z in (l["document"], l["lieu"]) if z)))
+            return 0
         base = preparer(K, V, lib)
+        if x.action == "preparer" and x.liens:
+            relier(lib)
         if x.action == "chercher":
             import rag_plan
             trouves, mode, _ = K.search(lib, "local", base, rag_plan.plan(x.question)); print("Recherche : " + mode)

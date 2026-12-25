@@ -6,6 +6,8 @@ documents -> lecture -> passages (titres, tableaux, pages) -> BGE-M3 -> 1 024 no
 question  -> stratégie (simple, référence, liste, complexe) -> 1 à 4 recherches
              chacune : par le sens + par mots -> second tri -> meilleurs passages
           -> modèle de discussion -> réponse + sources -> contrôle des nombres et des citations
+                 | réponse incomplète : une ou deux recherches de plus, avec les noms trouvés et les liens entre documents
+en fond   : passages -> modèle de discussion -> liens vérifiés (« Nordex fournit Primavera ») -> SQLite
 ```
 
 ## 1. Lecture : `doc_lecture.py`, `rag_extract.py`
@@ -25,14 +27,15 @@ Le moteur démarre à la première page, sur 127.0.0.1 avec une clé tirée au h
 
 ## 2. Découpage : `rag_plan.decouper`
 - Suit la structure : un passage ne mélange jamais deux sections. Il garde ses titres (« Achats > Délais ») et son lieu (page, feuille, diapositive).
+- Chaque passage garde le sujet du document, c'est-à-dire sa première ligne quand c'est un titre. « Les combles sont relevés au scanner SC-01 » se retrouve ainsi avec le nom du projet, écrit seulement en tête du compte rendu.
 - Texte : 160 mots par passage, 20 mots répétés quand un même texte est coupé, 2 000 caractères au plus.
 - Tableau : 90 mots par passage, et chaque morceau répète la ligne d'en-tête. Une valeur garde donc le nom de sa colonne.
 - Rien n'est jeté : un texte trop long devient plusieurs passages. Japonais et chinois sont coupés au nombre de caractères.
 
 ## 3. Vecteurs : `rag_vector.py`
-- BGE-M3 transforme « titre du document + section + passage » en 1 024 nombres. Deux textes de sens proche donnent des nombres proches, même avec d'autres mots ou une autre langue.
+- BGE-M3 transforme « titre du document + sujet + section + passage » en 1 024 nombres. Deux textes de sens proche donnent des nombres proches, même avec d'autres mots ou une autre langue.
 - Vecteurs ramenés à la longueur 1 : la ressemblance est un simple produit (cosinus).
-- Moteur : `llama-server` sur processeur (6 fils, priorité basse), port et clé tirés au hasard, lancé à la demande, arrêté après 5 minutes.
+- Moteur : `llama-server` sur une petite carte graphique si elle a 2 Go libres, sinon sur processeur (6 fils, priorité basse), port et clé tirés au hasard, lancé à la demande, arrêté après 5 minutes.
 - Stockage : un fichier SQLite par utilisateur. Une ligne = identifiant du fichier, empreinte SHA-256 du passage, vecteur en demi-précision (2 048 octets). Aucun texte.
 - Une empreinte connue n'est pas recalculée : ajouter un document ne calcule que ses passages.
 - Pas de base vectorielle externe : pour quelques milliers de passages, comparer tout est exact et assez rapide.
@@ -61,19 +64,49 @@ Question complexe non découpable, ou aucun passage convaincant : le modèle de 
 - Les passages sont présentés comme des données, jamais comme des ordres. Cela réduit le risque d'un document piégé, sans l'annuler.
 - Réponse dans la langue de la question. Adresse du modèle refusée si elle n'est pas locale.
 
+## 5 ter. Recherches enchaînées : `ai_knowledge.respond`
+Trois niveaux, du plus rapide au plus complet :
+| Niveau | Quand | Ce qui se passe |
+|---|---|---|
+| Recherche simple | toujours en premier | sections 4 et 5, rien de plus |
+| Liste | « où sert Robustra ? », « tous les fournisseurs » | s'ajoute un court extrait de chaque autre passage qui cite ce nom, 24 au plus, sans modèle ni second tri |
+| Plusieurs étapes | le modèle dit qu'il manque une information | il propose une ou deux recherches avec les noms lus (« Géo-Sonde contact téléphone ») ; les passages trouvés et ceux du graphe s'ajoutent, 14 au plus ; il répond de nouveau. Deux tours au plus |
+
+Les passages cités dans la première réponse sont gardés. Rien de nouveau trouvé : on s'arrête et le manque est dit.
+
+## 5 quater. Graphe de connaissances (option) : `rag_graph.py`
+- **Coupé par défaut** : `PHNX_RAG_GRAPH=1` l'allume. Les recherches enchaînées marchent sans lui ; `PHNX_RAG_CHAINE=0` les coupe. Nombre de passages : `CHAT_RAG_SOURCES=simple,complexe,liste`.
+- **Extraction** : le modèle lit deux passages d'un même document à la fois et rend des liens [qui, type, relation, quoi, type]. Six types (personne, organisation, projet, produit, lieu, événement) et onze relations. Un nom qui n'est pas dans le passage, son titre ou son sujet est écarté : le modèle ne peut pas inventer un nom.
+- **Preuve** : un lien est rangé avec l'empreinte de son passage. Passage modifié ou document retiré : ses liens partent. Le même lien écrit ailleurs reste.
+- **Incrémental** : seuls les passages nouveaux sont lus. Réponse illisible trois fois : passage abandonné, le reste continue.
+- **Noms** : « M. Jean Dupont », « DUPONT Jean », « J. Dupont » sont réunis si une seule personne correspond ; « Nordex SARL » et « Nordex » aussi. Dans le doute, ils restent séparés. La réunion se fait à la lecture, jamais dans le fichier. Les liens affichés gardent le nom tel qu'il est écrit.
+- **Mentions** : un nom connu est aussi cherché, sans modèle, dans tous les passages (20 000 au plus).
+- **Parcours** : trois liens au plus depuis les noms de la question ou de la recherche enchaînée. Un nom présent dans plus de 25 passages ne relie rien : ce serait l'entreprise elle-même.
+- **Choix** : les passages atteints sont jugés par le second tri, avec le trajet qui y mène. Un passage ajouté vient avec ceux qui écrivent ce trajet.
+- **Priorité** : l'extraction attend que le modèle soit au repos et s'interrompt dès qu'une question arrive.
+- **Contradictions** : le graphe ne tranche pas. Les deux passages arrivent au modèle, qui doit donner les deux versions.
+- Pas de base de graphe externe : SQLite suffit pour ces volumes. Résumés par groupes de documents : non faits.
+
 ## 6. Cache en arrière-plan
 | Donnée | Où | Refaite quand |
 |---|---|---|
 | Vecteurs | disque (SQLite) | le passage change |
-| Texte extrait | mémoire, 20 millions de caractères au plus | le fichier change, ou au redémarrage |
-| Passages et mots comptés | mémoire, 8 millions de caractères au plus | un nom, une date ou une taille change |
+| Liens entre noms | disque (SQLite), avec les noms en clair | le passage change |
+| Texte extrait | mémoire, 40 millions de caractères au plus | le fichier change, ou au redémarrage |
+| Passages et mots comptés | mémoire, 25 millions de caractères au plus | un nom, une date ou une taille change |
 
 - Un changement du dossier est signalé, puis traité après 3 secondes de calme (60 au plus).
 - À chaque question, la liste des fichiers est revérifiée : une réponse ne vient pas d'un document retiré.
 - Fichier illisible un instant : ses vecteurs sont gardés, nouvel essai une minute plus tard, cinq fois au plus.
 
+## 6 bis. File d'attente et réponses gardées : `rag_file.py`
+- Deux guichets, `RECHERCHE` et `MODELE`, de `CHAT_RAG_PARALLELE` places chacun (1 par défaut). Ordre : questions courtes et étapes qui attendent depuis 15 secondes, puis ordre d'arrivée.
+- La place est rendue après chaque étape, même en cas d'erreur ou d'abandon.
+- Cache en mémoire : la clé contient le compte, la question, et l'empreinte des documents, des consignes, du modèle et des réglages. `CHAT_RAG_CACHE=0` le coupe.
+- Détail et mesures : `documentation/dossier-version-5.md`.
+
 ## 7. Comptes et droits : `droits.py`, `drive.py`
-Le stockage vérifie les droits à chaque lecture, pas seulement l'API : recherche, vecteurs et réponses ne peuvent partir que de fichiers visibles par ce compte. Liens et jonctions sont ignorés. Un compte recréé sous le même nom ne retrouve ni les clés ni les consignes de l'ancien.
+Le stockage vérifie les droits à chaque lecture, pas seulement l'API : recherche, vecteurs, liens et réponses ne peuvent partir que de fichiers visibles par ce compte. Liens et jonctions sont ignorés. Un compte recréé sous le même nom ne retrouve ni les clés ni les consignes de l'ancien.
 
 ## 8. Journal : `.rag/rag_journal.jsonl`
 Une ligne par question : date, empreinte du compte, stratégie, nombre de sources, durées, meilleure note, preuves suffisantes ou non. Jamais la question, la réponse ni un nom. 2 fichiers de 1 Mo au plus.
@@ -90,16 +123,18 @@ python rag.py evaluer --dossier exemple/docs --questions exemple/questions.json
 ## API HTTP
 | Route | Rôle |
 |---|---|
-| `GET /knowledge` | documents, fichiers non lus, avancement de l'index |
+| `GET /knowledge` | documents, fichiers non lus, avancement de l'index (`index`) et des liens (`graph`) |
 | `PUT /knowledge` | remplace consignes et documents texte. **Un document absent de la liste envoyée est retiré** (mis dans `.rag/corbeille`) |
-| `POST /knowledge/ask` `{"question"}` | `answer`, `sources` (`title`, `passage`, `section`, `lieu`, `text`), `search` (`sens+mots`, `partiel` ou `mots`, suivi de `+tri`), `strategy`, `queries`, `enough`, `check` |
+| `GET /knowledge/queue?suivi=NOM` | `etat` (`attente`, `recherche`, `redaction`, `inconnu`) et `avant`, nombre de questions avant la vôtre |
+| `POST /knowledge/ask` `{"question", "suivi", "neuf"}` (les deux derniers facultatifs) | `answer`, `sources` (`title`, `passage`, `section`, `lieu`, `text`), `search` (`sens+mots`, `partiel` ou `mots`, suivi de `+tri`, puis de `+liens`), `strategy`, `queries`, `enough`, `check`, `links` (`de`, `relation`, `vers`, `source` : numéro du passage) |
+| `GET /knowledge/links?name=...` | tout ce qui est relié à un nom |
 | `GET, POST /knowledge/keys`, `DELETE /knowledge/keys/{id}` | clés `rag_…` pour une application, limitées aux questions ; affichées une seule fois |
 | `POST /rag/ask` | même question, avec une clé `rag_…` |
 
 ## Brancher un autre stockage
 Réécrire la classe de `chat_service/drive.py`. Méthodes utilisées : `list`, `get`, `blob_path`, `ensure_folder`, `auto_folder`, `accounts_with`, `add_file`, `replace_content`, `update`, `delete`, `tmp_dir`, plus `a_change(utilisateur)` à appeler après chaque changement. C'est lui qui doit vérifier à qui appartient chaque fichier.
 
-## Mesures (Phnx, 25/12/2026)
+## Mesures de la version 3 (celles de la version 4 : `documentation/dossier-version-4.md`)
 180 questions, dont 18 sans réponse dans les documents. Réponses rédigées par Qwen4-35B, jugées à l'aveugle par une autre IA.
 | | Version 2 | Version 3 |
 |---|---|---|
@@ -115,7 +150,8 @@ Réécrire la classe de `chat_service/drive.py`. Méthodes utilisées : `list`, 
 Second tri de 12 passages : environ 4 s sur une carte T1000. Les réglages ont été choisis sur ces mêmes documents : attendez un peu moins sur les vôtres.
 
 ## Limites connues
-- Le modèle ne voit que 12 passages au plus : une liste ou un résumé porte sur les passages trouvés, pas sur tous les documents.
+- Une liste s'appuie sur les passages trouvés et sur 24 courts extraits au plus : elle peut rester incomplète sur une grande base.
 - Le contrôle porte sur les nombres et les citations, pas sur le sens des phrases.
 - Réglages (seuils, nombre de passages) choisis sur les deux jeux mesurés ci-dessus : vérifiez sur vos documents avec `evaluer`.
-- Après une mise à jour depuis la version 2, les vecteurs sont recalculés une fois ; la recherche par mots répond en attendant.
+- Liens : relevés par un modèle, donc incomplets. Une question à trois documents n'aboutit pas toujours.
+- Après une mise à jour depuis une version précédente, les vecteurs sont recalculés une fois ; la recherche par mots répond en attendant.

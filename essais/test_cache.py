@@ -30,7 +30,7 @@ def test_ajout_et_retrait_sans_ouvrir(c):
 def test_contenu_remplace(c):
     a = depose("alice", "A.md", "Le chat dort"); c.fond(); assert c.ask("rompre bail")["sources"] == []; p = os.path.join(S().tmp_dir, "r.part"); open(p, "w", encoding="utf-8").write("bail a rompre"); S().replace_content("alice", a, p); r = c.ask("rompre bail"); assert "rompre" in r["sources"][0]["text"]; c.fond(); assert len(c.lignes()) == 1
 def test_rien_relu_si_rien_ne_change(c, monkeypatch):
-    depose("alice", "A.md", BAIL[1]); depose("alice", "t.csv", "nom;prix\nclou;12"); c.fond(); e = compte(monkeypatch, X, "extract"); d = compte(monkeypatch, K, "cut"); m = compte(monkeypatch, K, "comptes"); n = c.f.n
+    depose("alice", "A.md", BAIL[1]); depose("alice", "t.csv", "nom;prix\nclou;12"); c.fond(); e = compte(monkeypatch, X, "extract"); d = compte(monkeypatch, K, "cut"); m = compte(monkeypatch, K, "comptes"); monkeypatch.setenv("CHAT_RAG_CACHE", "0"); n = c.f.n
     for _ in range(3): c.ask("rompre bail"); c.get()
     assert not e and not d and not m and c.f.n == n + 3                                                                     # trois questions, rien d'autre
 def test_renommer_change_le_titre(c): a = depose("alice", "A.md", BAIL[1]); c.fond(); S().update("alice", a, name="Zed.md"); assert titres(c.ask("location recommandée")) == ["Zed.md"]; c.fond(); assert len(c.lignes()) == 1

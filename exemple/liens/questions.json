@@ -1,0 +1,962 @@
+[
+ {
+  "id": "l01",
+  "q": "Qui est notre contact côté maîtrise d'ouvrage pour le gymnase des Aubiers ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "fiche_SV2409_aubiers.docx",
+    "Gymnase des Aubiers&&commune de Montrésan"
+   ],
+   [
+    "clients_contacts.md",
+    "Commune de Montrésan&&Nathalie Roche"
+   ]
+  ],
+  "attendu": "Mme Nathalie Roche"
+ },
+ {
+  "id": "l02",
+  "q": "Pour le groupe scolaire des Aubépines, à qui je m'adresse chez le client ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "fiche_SV2407_aubepines.docx",
+    "Groupe scolaire des Aubépines&&commune de Vaulnay"
+   ],
+   [
+    "clients_contacts.md",
+    "Commune de Vaulnay&&Gérard Pasquier"
+   ]
+  ],
+  "attendu": "M. Gérard Pasquier"
+ },
+ {
+  "id": "l03",
+  "q": "Sous combien de jours le maître d'ouvrage de la ZAC des Hauts Champs nous paie-t-il ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "fiche_SV2505_zac_hauts_champs.md",
+    "ZAC des Hauts Champs&&commune de Chantelouve"
+   ],
+   [
+    "clients_contacts.md",
+    "Commune de Chantelouve&&Paiement à 50 jours"
+   ]
+  ],
+  "attendu": "50 jours"
+ },
+ {
+  "id": "l04",
+  "q": "C'est quoi le numéro de poste de la personne qui pilote la passerelle de la Brenne ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "fiche_SV2502_passerelle_brenne.md",
+    "Chef de projet Selvane : Romain Picard"
+   ],
+   [
+    "annuaire_interne.xlsx",
+    "Romain Picard&&412"
+   ]
+  ],
+  "attendu": "412 (Romain Picard)"
+ },
+ {
+  "id": "l05",
+  "q": "Je dois écrire au chef de projet de l'EHPAD Les Tilleuls, quelle est son adresse mail ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "fiche_SV2504_ehpad_tilleuls.docx",
+    "Chef de projet Selvane : Inès Baron"
+   ],
+   [
+    "annuaire_interne.xlsx",
+    "Inès Baron&&i.baron@selvane.example"
+   ]
+  ],
+  "attendu": "i.baron@selvane.example"
+ },
+ {
+  "id": "l06",
+  "q": "Le chef de projet de la ZAC des Hauts Champs, il est à quel poste téléphonique ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "fiche_SV2505_zac_hauts_champs.md",
+    "Chef de projet Selvane : Julien Durand"
+   ],
+   [
+    "annuaire_interne.xlsx",
+    "Julien Durand&&341"
+   ]
+  ],
+  "attendu": "341 (Julien Durand)"
+ },
+ {
+  "id": "l07",
+  "q": "Qui est le responsable de pôle du chef de projet des Aubépines ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "fiche_SV2407_aubepines.docx",
+    "Chef de projet Selvane : Karim Benali"
+   ],
+   [
+    "note_organisation_2025.docx",
+    "responsabilité de Jeanne Durand&&Karim Benali"
+   ]
+  ],
+  "attendu": "Jeanne Durand"
+ },
+ {
+  "id": "l08",
+  "q": "De quel animateur de pôle dépend la personne qui mène la ZAC des Hauts Champs ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "fiche_SV2505_zac_hauts_champs.md",
+    "Chef de projet Selvane : Julien Durand"
+   ],
+   [
+    "note_organisation_2025.docx",
+    "animé par Paul Gautier&&Julien Durand"
+   ]
+  ],
+  "attendu": "Paul Gautier"
+ },
+ {
+  "id": "l09",
+  "q": "Quelle somme paie-t-on chaque année pour le logiciel avec lequel on calcule le tablier de la passerelle de la Brenne ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "cr_SV2502_2025-06-03.txt",
+    "calculés avec Ferrasoft"
+   ],
+   [
+    "contrat_orbiform.docx",
+    "Ferrasoft et Planitech&&8 400 euros"
+   ]
+  ],
+  "attendu": "8 400 € HT (contrat Orbiform, Ferrasoft et Planitech)"
+ },
+ {
+  "id": "l10",
+  "q": "Jusqu'à quand court la licence de l'outil qui sert à simuler les eaux pluviales de la ZAC des Hauts Champs ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "cr_SV2505_2025-09-17.txt",
+    "réseau pluvial sont simulés dans Hydrovia"
+   ],
+   [
+    "contrat_licence_hydrovia.pdf",
+    "usage du logiciel Hydrovia"
+   ],
+   [
+    "contrat_licence_hydrovia.pdf",
+    "Fin de la période en cours : 31 décembre 2025"
+   ]
+  ],
+  "attendu": "31 décembre 2025"
+ },
+ {
+  "id": "l11",
+  "q": "Combien de licences avons-nous pour le logiciel utilisé sur la charpente du gymnase des Aubiers ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "cr_SV2409_2025-04-02.docx",
+    "charpente du gymnase est vérifiée avec Robustra"
+   ],
+   [
+    "contrat_licence_robustra.pdf",
+    "Robustra&&Nombre de licences flottantes : 6"
+   ]
+  ],
+  "attendu": "6 licences flottantes"
+ },
+ {
+  "id": "l12",
+  "q": "Qui suit, chez nous, l'appareil qui a relevé les façades de la médiathèque Rosa-Bonheur ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "cr_SV2413_2025-02-26.md",
+    "relevées au scanner SC-01"
+   ],
+   [
+    "inventaire_materiel.xlsx",
+    "SC-01&&Solène Masson"
+   ]
+  ],
+  "attendu": "Solène Masson"
+ },
+ {
+  "id": "l13",
+  "q": "Quel est le numéro de série de l'appareil qui a servi à contrôler l'implantation de la passerelle de la Cisse ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "cr_SV2411_2025-05-14.pdf",
+    "contrôlée à la station totale TS-04"
+   ],
+   [
+    "inventaire_materiel.xlsx",
+    "TS-04&&ST-88417"
+   ]
+  ],
+  "attendu": "ST-88417"
+ },
+ {
+  "id": "l14",
+  "q": "Si le drone qui a inspecté les piles de la Brenne est abîmé, quelle franchise s'applique ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "cr_SV2502_2025-06-03.txt",
+    "inspection des piles existantes est faite avec le drone DR-2"
+   ],
+   [
+    "assurance_drone.txt",
+    "drone de relevé DR-2"
+   ],
+   [
+    "assurance_drone.txt",
+    "Franchise par sinistre : 900 euros"
+   ]
+  ],
+  "attendu": "900 €"
+ },
+ {
+  "id": "l15",
+  "q": "Comment s'appelle mon interlocuteur chez la société qui fait les sondages des Aubépines ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "cr_SV2407_2025-03-11.txt",
+    "confiées à Sondages Val de Cher"
+   ],
+   [
+    "annuaire_partenaires.xlsx",
+    "Sondages Val de Cher&&Patrick Menard"
+   ]
+  ],
+  "attendu": "Patrick Menard"
+ },
+ {
+  "id": "l16",
+  "q": "Le numéro de téléphone du contact pour les forages de la passerelle de la Cisse ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "cr_SV2411_2025-05-14.pdf",
+    "Géo-Sonde Touraine réalisera deux forages"
+   ],
+   [
+    "annuaire_partenaires.xlsx",
+    "Géo-Sonde Touraine&&02 47 00 31 25"
+   ]
+  ],
+  "attendu": "02 47 00 31 25 (Élise Ferrand, Géo-Sonde Touraine)"
+ },
+ {
+  "id": "l17",
+  "q": "Quel est le montant de la commande de sondages passée pour la passerelle de la Cisse ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "fiche_SV2411_passerelle_cisse.md",
+    "SV-2411&&Passerelle de la Cisse"
+   ],
+   [
+    "suivi_commandes_soustraitance.xlsx",
+    "SV-2411&&8900"
+   ]
+  ],
+  "attendu": "8 900 € HT"
+ },
+ {
+  "id": "l18",
+  "q": "Quand doit-on remettre le prochain livrable de la médiathèque Rosa-Bonheur et de quoi s'agit-il ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "fiche_SV2413_mediatheque.docx",
+    "SV-2413&&Médiathèque Rosa-Bonheur"
+   ],
+   [
+    "jalons_2026.xlsx",
+    "SV-2413&&24/03/2026"
+   ]
+  ],
+  "attendu": "Ouverture des offres le 24/03/2026"
+ },
+ {
+  "id": "l19",
+  "q": "À quelle adresse se trouve l'agence qui suit le groupe scolaire des Aubépines ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "fiche_SV2407_aubepines.docx",
+    "suivie par l'agence de Blois"
+   ],
+   [
+    "livret_implantations.pdf",
+    "Agence de Blois : 12 rue des Mariniers"
+   ]
+  ],
+  "attendu": "12 rue des Mariniers (agence de Blois)"
+ },
+ {
+  "id": "l20",
+  "q": "Quel est le poste de la personne qui occupe aujourd'hui la fonction de responsable informatique chez Selvane ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "note_informatique_2025.txt",
+    "Nadège Coulon est responsable informatique"
+   ],
+   [
+    "annuaire_interne.xlsx",
+    "Nadège Coulon&&117"
+   ]
+  ],
+  "attendu": "117 (Nadège Coulon)"
+ },
+ {
+  "id": "l21",
+  "q": "Qui appeler chez l'éditeur quand Thermaxis tombe en panne ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "contrat_licence_thermaxis.docx",
+    "Thermaxis&&Numérys SARL"
+   ],
+   [
+    "annuaire_partenaires.xlsx",
+    "Numérys&&Fabienne Caron"
+   ]
+  ],
+  "attendu": "Fabienne Caron (Numérys)"
+ },
+ {
+  "id": "l22",
+  "q": "Qui doit signer la commande de géotechnique de la ZAC, au vu de son montant de 9 700 € ?",
+  "type": "deux_sauts",
+  "preuves": [
+   [
+    "suivi_commandes_soustraitance.xlsx",
+    "SV-2505&&9700"
+   ],
+   [
+    "procedure_sous_traitance.docx",
+    "supérieur à 5 000 euros&&Thomas Vasseur"
+   ]
+  ],
+  "attendu": "Le directeur, Thomas Vasseur"
+ },
+ {
+  "id": "l23",
+  "q": "Qui est le commercial chez l'éditeur du logiciel de calcul utilisé pour la passerelle de la Cisse ?",
+  "type": "trois_sauts",
+  "preuves": [
+   [
+    "cr_SV2411_2025-05-14.pdf",
+    "établi sous Robustra"
+   ],
+   [
+    "contrat_licence_robustra.pdf",
+    "Calcéo SARL&&Robustra"
+   ],
+   [
+    "annuaire_partenaires.xlsx",
+    "Calcéo&&Marc-Antoine Leroux"
+   ]
+  ],
+  "attendu": "Marc-Antoine Leroux (Calcéo)"
+ },
+ {
+  "id": "l24",
+  "q": "Quel numéro faire pour joindre le fournisseur du logiciel qui sert au réseau pluvial de la ZAC des Hauts Champs ?",
+  "type": "trois_sauts",
+  "preuves": [
+   [
+    "cr_SV2505_2025-09-17.txt",
+    "réseau pluvial sont simulés dans Hydrovia"
+   ],
+   [
+    "contrat_licence_hydrovia.pdf",
+    "Geodatel&&Hydrovia"
+   ],
+   [
+    "annuaire_partenaires.xlsx",
+    "Geodatel&&02 47 00 21 34"
+   ]
+  ],
+  "attendu": "02 47 00 21 34 (Geodatel, Benoît Aubert)"
+ },
+ {
+  "id": "l25",
+  "q": "La passerelle de la Brenne repose sur un logiciel de calcul : chez qui le prend-on et qui est notre contact là-bas ?",
+  "type": "trois_sauts",
+  "preuves": [
+   [
+    "cr_SV2502_2025-06-03.txt",
+    "calculés avec Ferrasoft"
+   ],
+   [
+    "contrat_orbiform.docx",
+    "Orbiform&&Ferrasoft"
+   ],
+   [
+    "annuaire_partenaires.xlsx",
+    "Orbiform&&Laure Vidal"
+   ]
+  ],
+  "attendu": "Orbiform, Laure Vidal"
+ },
+ {
+  "id": "l26",
+  "q": "Qui maintient l'appareil qui a relevé les combles de l'EHPAD Les Tilleuls, et qui est la personne à contacter ?",
+  "type": "trois_sauts",
+  "preuves": [
+   [
+    "cr_SV2504_2025-10-08.pdf",
+    "combles sont relevés au scanner SC-01"
+   ],
+   [
+    "contrat_metrologie.pdf",
+    "Métrolab Centre&&SC-01"
+   ],
+   [
+    "annuaire_partenaires.xlsx",
+    "Métrolab Centre&&Stéphanie Noël"
+   ]
+  ],
+  "attendu": "Métrolab Centre, Stéphanie Noël"
+ },
+ {
+  "id": "l27",
+  "q": "Auprès de qui est assuré l'engin qui a fait l'orthophoto de la ZAC, et comment s'appelle notre contact chez cet assureur ?",
+  "type": "trois_sauts",
+  "preuves": [
+   [
+    "cr_SV2505_2025-09-17.txt",
+    "orthophotographie du terrain est produite avec le drone DR-2"
+   ],
+   [
+    "assurance_drone.txt",
+    "Assurances Ligérie&&DR-2"
+   ],
+   [
+    "annuaire_partenaires.xlsx",
+    "Assurances Ligérie&&Didier Lefort"
+   ]
+  ],
+  "attendu": "Assurances Ligérie, Didier Lefort"
+ },
+ {
+  "id": "l28",
+  "q": "Quel est le numéro de poste du responsable de pôle du chef de projet de la passerelle de la Brenne ?",
+  "type": "trois_sauts",
+  "preuves": [
+   [
+    "fiche_SV2502_passerelle_brenne.md",
+    "Chef de projet Selvane : Romain Picard"
+   ],
+   [
+    "note_organisation_2025.docx",
+    "Jeanne Durand&&Romain Picard"
+   ],
+   [
+    "annuaire_interne.xlsx",
+    "Jeanne Durand&&214"
+   ]
+  ],
+  "attendu": "214 (Jeanne Durand)"
+ },
+ {
+  "id": "l29",
+  "q": "Si une petite commande sous les 5 000 € est à signer pour l'EHPAD Les Tilleuls, qui la signe ?",
+  "type": "trois_sauts",
+  "preuves": [
+   [
+    "fiche_SV2504_ehpad_tilleuls.docx",
+    "Chef de projet Selvane : Inès Baron"
+   ],
+   [
+    "note_organisation_2025.docx",
+    "animé par Amélie Cordier&&Inès Baron"
+   ],
+   [
+    "procedure_sous_traitance.docx",
+    "Jusqu'à 5 000 euros&&responsable du pôle"
+   ]
+  ],
+  "attendu": "Amélie Cordier (responsable du pôle fluides d'Inès Baron)"
+ },
+ {
+  "id": "l30",
+  "q": "Quelle est la franchise d'assurance du matériel confié à Yann Prigent qui a survolé le tracé du réseau de chaleur ?",
+  "type": "trois_sauts",
+  "preuves": [
+   [
+    "cr_SV2503_2025-07-09.docx",
+    "drone DR-2"
+   ],
+   [
+    "inventaire_materiel.xlsx",
+    "DR-2&&Yann Prigent"
+   ],
+   [
+    "assurance_drone.txt",
+    "drone de relevé DR-2"
+   ],
+   [
+    "assurance_drone.txt",
+    "Franchise par sinistre : 900 euros"
+   ]
+  ],
+  "attendu": "900 €"
+ },
+ {
+  "id": "l31",
+  "q": "Quel est le numéro de poste de la personne référente du matériel qui sert au levé GNSS du réseau de chaleur de Montlivaut ?",
+  "type": "trois_sauts",
+  "preuves": [
+   [
+    "cr_SV2503_2025-07-09.docx",
+    "récepteur GNSS GN-02"
+   ],
+   [
+    "inventaire_materiel.xlsx",
+    "GN-02&&Mathieu Lemoine"
+   ],
+   [
+    "annuaire_interne.xlsx",
+    "Mathieu Lemoine&&252"
+   ]
+  ],
+  "attendu": "252 (Mathieu Lemoine)"
+ },
+ {
+  "id": "l32",
+  "q": "Combien paie-t-on par an pour faire étalonner l'appareil qui a relevé les berges de la Cisse, et quel est le téléphone du prestataire ?",
+  "type": "trois_sauts",
+  "preuves": [
+   [
+    "cr_SV2411_2025-05-14.pdf",
+    "berges au scanner SC-01"
+   ],
+   [
+    "contrat_metrologie.pdf",
+    "appareils TS-04, GN-02 et SC-01"
+   ],
+   [
+    "contrat_metrologie.pdf",
+    "forfaitaire annuel : 2 750 euros"
+   ],
+   [
+    "annuaire_partenaires.xlsx",
+    "Métrolab Centre&&02 38 00 31 52"
+   ]
+  ],
+  "attendu": "2 750 € HT, 02 38 00 31 52"
+ },
+ {
+  "id": "l33",
+  "q": "Sur quelles opérations utilise-t-on Robustra ?",
+  "type": "liste",
+  "preuves": [
+   [
+    "cr_SV2407_2025-03-11.txt",
+    "modélisée sous Robustra"
+   ],
+   [
+    "cr_SV2409_2025-04-02.docx",
+    "vérifiée avec Robustra"
+   ],
+   [
+    "cr_SV2411_2025-05-14.pdf",
+    "établi sous Robustra"
+   ],
+   [
+    "cr_SV2504_2025-10-08.pdf",
+    "vérifiée sous Robustra"
+   ]
+  ],
+  "attendu": "Aubépines, gymnase des Aubiers, passerelle de la Cisse, EHPAD Les Tilleuls"
+ },
+ {
+  "id": "l34",
+  "q": "Fais-moi la liste des projets où Thermaxis est employé.",
+  "type": "liste",
+  "preuves": [
+   [
+    "cr_SV2407_2025-03-11.txt",
+    "lancée avec Thermaxis"
+   ],
+   [
+    "cr_SV2413_2025-02-26.md",
+    "étudiés avec Thermaxis"
+   ],
+   [
+    "cr_SV2503_2025-07-09.docx",
+    "estimés avec Thermaxis"
+   ],
+   [
+    "cr_SV2504_2025-10-08.pdf",
+    "simulé avec Thermaxis"
+   ]
+  ],
+  "attendu": "Aubépines, médiathèque Rosa-Bonheur, réseau de chaleur de Montlivaut, EHPAD Les Tilleuls"
+ },
+ {
+  "id": "l35",
+  "q": "Quels chantiers ou études font intervenir Sondages Val de Cher ?",
+  "type": "liste",
+  "preuves": [
+   [
+    "cr_SV2407_2025-03-11.txt",
+    "confiées à Sondages Val de Cher"
+   ],
+   [
+    "cr_SV2502_2025-06-03.txt",
+    "Sondages Val de Cher est chargé"
+   ],
+   [
+    "cr_SV2503_2025-07-09.docx",
+    "Sondages Val de Cher vérifiera"
+   ],
+   [
+    "cr_SV2505_2025-09-17.txt",
+    "Sondages Val de Cher réalisera"
+   ]
+  ],
+  "attendu": "Aubépines, passerelle de la Brenne, réseau de chaleur de Montlivaut, ZAC des Hauts Champs"
+ },
+ {
+  "id": "l36",
+  "q": "Pour quelles opérations a-t-on prévu de sortir le drone DR-2 ?",
+  "type": "liste",
+  "preuves": [
+   [
+    "cr_SV2409_2025-04-02.docx",
+    "au drone DR-2"
+   ],
+   [
+    "cr_SV2502_2025-06-03.txt",
+    "avec le drone DR-2"
+   ],
+   [
+    "cr_SV2503_2025-07-09.docx",
+    "vol du drone DR-2"
+   ],
+   [
+    "cr_SV2505_2025-09-17.txt",
+    "avec le drone DR-2"
+   ]
+  ],
+  "attendu": "Gymnase des Aubiers, passerelle de la Brenne, réseau de chaleur de Montlivaut, ZAC des Hauts Champs"
+ },
+ {
+  "id": "l37",
+  "q": "Où Acoustique Delta intervient-il ?",
+  "type": "liste",
+  "preuves": [
+   [
+    "cr_SV2407_2025-03-11.txt",
+    "Acoustique Delta est retenu"
+   ],
+   [
+    "cr_SV2409_2025-04-02.docx",
+    "Acoustique Delta mesurera"
+   ],
+   [
+    "cr_SV2413_2025-02-26.md",
+    "Acoustique Delta traitera"
+   ],
+   [
+    "cr_SV2504_2025-10-08.pdf",
+    "Acoustique Delta contrôlera"
+   ]
+  ],
+  "attendu": "Aubépines, gymnase des Aubiers, médiathèque Rosa-Bonheur, EHPAD Les Tilleuls"
+ },
+ {
+  "id": "l38",
+  "q": "Récapitule les projets pour lesquels le scanner laser est mobilisé.",
+  "type": "liste",
+  "preuves": [
+   [
+    "cr_SV2409_2025-04-02.docx",
+    "avec le scanner SC-01"
+   ],
+   [
+    "cr_SV2411_2025-05-14.pdf",
+    "au scanner SC-01"
+   ],
+   [
+    "cr_SV2413_2025-02-26.md",
+    "au scanner SC-01"
+   ],
+   [
+    "cr_SV2504_2025-10-08.pdf",
+    "au scanner SC-01"
+   ]
+  ],
+  "attendu": "Gymnase des Aubiers, passerelle de la Cisse, médiathèque Rosa-Bonheur, EHPAD Les Tilleuls"
+ },
+ {
+  "id": "l39",
+  "q": "Donne-moi le montant annuel de chacun de nos contrats de logiciels.",
+  "type": "liste",
+  "preuves": [
+   [
+    "contrat_licence_robustra.pdf",
+    "7 450 euros"
+   ],
+   [
+    "contrat_licence_thermaxis.docx",
+    "3 980 euros"
+   ],
+   [
+    "contrat_licence_hydrovia.pdf",
+    "5 120 euros"
+   ],
+   [
+    "contrat_orbiform.docx",
+    "8 400 euros"
+   ]
+  ],
+  "attendu": "Robustra 7 450 €, Thermaxis 3 980 €, Hydrovia 5 120 €, Orbiform (Ferrasoft et Planitech) 8 400 € HT"
+ },
+ {
+  "id": "l40",
+  "q": "Quelles sont les dates d'échéance de nos différents contrats de logiciels chez Selvane ?",
+  "type": "liste",
+  "preuves": [
+   [
+    "contrat_licence_robustra.pdf",
+    "30 septembre 2026"
+   ],
+   [
+    "contrat_licence_thermaxis.docx",
+    "15 mars 2026"
+   ],
+   [
+    "contrat_licence_hydrovia.pdf",
+    "31 décembre 2025"
+   ],
+   [
+    "contrat_orbiform.docx",
+    "30 juin 2026"
+   ]
+  ],
+  "attendu": "Robustra 30/09/2026, Thermaxis 15/03/2026, Hydrovia 31/12/2025, Orbiform 30/06/2026"
+ },
+ {
+  "id": "l41",
+  "q": "Quand se termine le contrat de licence Robustra ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "contrat_licence_robustra.pdf",
+    "Échéance du contrat : 30 septembre 2026"
+   ]
+  ],
+  "attendu": "30 septembre 2026"
+ },
+ {
+  "id": "l42",
+  "q": "Combien de postes couvre l'abonnement Thermaxis ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "contrat_licence_thermaxis.docx",
+    "Nombre de postes : 4"
+   ]
+  ],
+  "attendu": "4"
+ },
+ {
+  "id": "l43",
+  "q": "Quelle est la franchise de l'assurance du drone DR-2 ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "assurance_drone.txt",
+    "Franchise par sinistre : 900 euros"
+   ]
+  ],
+  "attendu": "900 €"
+ },
+ {
+  "id": "l44",
+  "q": "Chez Selvane, qui était responsable informatique en février 2025 ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "note_informatique_2025.txt",
+    "Olivier Tessier a été responsable informatique jusqu'au 31 mars 2025"
+   ]
+  ],
+  "attendu": "Olivier Tessier"
+ },
+ {
+  "id": "l45",
+  "q": "À partir de quel montant une commande de sous-traitance remonte-t-elle au directeur de Selvane ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "procedure_sous_traitance.docx",
+    "supérieur à 5 000 euros hors taxes"
+   ]
+  ],
+  "attendu": "Au-delà de 5 000 € HT"
+ },
+ {
+  "id": "l46",
+  "q": "En quel mois les appareils topo sont-ils étalonnés ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "contrat_metrologie.pdf",
+    "étalonnage est réalisé chaque année au mois de janvier"
+   ]
+  ],
+  "attendu": "Janvier"
+ },
+ {
+  "id": "l47",
+  "q": "Quels sont les honoraires prévus sur la passerelle de la Cisse ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "fiche_SV2411_passerelle_cisse.md",
+    "Honoraires prévisionnels : 47 800 euros"
+   ]
+  ],
+  "attendu": "47 800 € HT"
+ },
+ {
+  "id": "l48",
+  "q": "Qui est le maître d'ouvrage du réseau de chaleur de Montlivaut ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "fiche_SV2503_reseau_chaleur.docx",
+    "Réseau de chaleur de Montlivaut&&communauté de communes du Val Sévrin"
+   ]
+  ],
+  "attendu": "La communauté de communes du Val Sévrin"
+ },
+ {
+  "id": "l49",
+  "q": "Sous quel délai Sondages Val de Cher remet-il son rapport après les forages ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "mail_sondages_planning.txt",
+    "remise du rapport est de trois semaines"
+   ]
+  ],
+  "attendu": "Trois semaines"
+ },
+ {
+  "id": "l50",
+  "q": "Quel est le poste de J. Durand, l'ingénieure structure ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "annuaire_interne.xlsx",
+    "Jeanne Durand&&214"
+   ]
+  ],
+  "attendu": "214"
+ },
+ {
+  "id": "l51",
+  "q": "Où faut-il aller chercher les clés de l'agence de Saumur ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "livret_implantations.pdf",
+    "Agence de Saumur&&Adrien Rolland"
+   ]
+  ],
+  "attendu": "Auprès d'Adrien Rolland"
+ },
+ {
+  "id": "l52",
+  "q": "Dans quel logiciel sont tenus les métrés de voirie de la ZAC ?",
+  "type": "simple",
+  "preuves": [
+   [
+    "cr_SV2505_2025-09-17.txt",
+    "métrés de voirie sont tenus dans le logiciel Métrix"
+   ]
+  ],
+  "attendu": "Métrix"
+ },
+ {
+  "id": "l53",
+  "q": "Qui est notre contact chez l'éditeur du logiciel de métré utilisé sur la ZAC des Hauts Champs ?",
+  "type": "absente",
+  "preuves": [],
+  "attendu": "Information absente des documents"
+ },
+ {
+  "id": "l54",
+  "q": "Sous combien de jours nous paie le maître d'ouvrage de l'extension de l'EHPAD Les Tilleuls ?",
+  "type": "absente",
+  "preuves": [],
+  "attendu": "Information absente des documents"
+ },
+ {
+  "id": "l55",
+  "q": "Quel est le numéro de poste du référent de la carotteuse utilisée sur la passerelle de la Cisse ?",
+  "type": "absente",
+  "preuves": [],
+  "attendu": "Information absente des documents"
+ },
+ {
+  "id": "l56",
+  "q": "Combien coûte la prestation acoustique commandée pour la médiathèque Rosa-Bonheur ?",
+  "type": "absente",
+  "preuves": [],
+  "attendu": "Information absente des documents"
+ },
+ {
+  "id": "l57",
+  "q": "Quelle est l'adresse mail de la personne à contacter pour l'étalonnage du scanner qui a relevé la médiathèque ?",
+  "type": "absente",
+  "preuves": [],
+  "attendu": "Information absente des documents"
+ },
+ {
+  "id": "l58",
+  "q": "Quelle franchise s'applique si le scanner utilisé aux Tilleuls est endommagé ?",
+  "type": "absente",
+  "preuves": [],
+  "attendu": "Information absente des documents"
+ },
+ {
+  "id": "l59",
+  "q": "Quand expire le contrat avec la société qui a fait le repérage amiante de la médiathèque ?",
+  "type": "absente",
+  "preuves": [],
+  "attendu": "Information absente des documents"
+ },
+ {
+  "id": "l60",
+  "q": "Qui remplace Jeanne Durand à la tête du pôle structure pendant ses congés ?",
+  "type": "absente",
+  "preuves": [],
+  "attendu": "Information absente des documents"
+ }
+]

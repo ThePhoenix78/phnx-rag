@@ -17,7 +17,6 @@ function busy(form, active, label) {
 }
 function markDirty() { dirty = true; el('save-state').textContent = 'Modifications à enregistrer'; }
 function addDoc(title = '', text = '', file = '', readonly = false) {
-  if (el('docs').children.length >= 200) throw Error('Maximum de 200 documents.');
   const box = document.createElement('details');
   box.className = 'kb-document'; box.open = !title; box.dataset.file = file; if (readonly) box.dataset.readonly = '1';
   const legend = document.createElement('summary');
@@ -30,7 +29,7 @@ function addDoc(title = '', text = '', file = '', readonly = false) {
     if (tag === 'input') field.type = 'text'; else field.rows = 4;
     field.maxLength = limit; field.required = true; field.value = value;
     if (tag === 'input') field.addEventListener('input', () => { legend.textContent = field.value.trim() || 'Nouveau document'; });
-    if (readonly) field.readOnly = true;
+    if (readonly) { field.readOnly = true; if (tag === 'textarea' && !value) field.placeholder = 'Base volumineuse : ouvrez ce fichier depuis le cloud pour le lire.'; }
     label.append(field); box.append(label);
   }
   if (readonly) { const n = document.createElement('p'); n.className = 'kb-hint'; n.textContent = 'Texte extrait du fichier (PDF, Word, tableur ou présentation) : modifiable depuis le cloud.'; box.append(n); }
@@ -74,7 +73,7 @@ function overview(base) {
   const docs = base.documents || [], skipped = base.skipped || [];
   let used = 0;
   const rows = docs.map(d => {
-    const n = (d.text || '').length; used += n;
+    const n = d.chars ?? (d.text || '').length; used += n;
     const kind = kindOf(d.title);
     return row(kind, 'kb-type-' + kind.toLowerCase(), d.title, kchars(n) + (d.readonly ? ' · lecture seule' : ''));
   });
@@ -82,10 +81,10 @@ function overview(base) {
   for (const o of base.ocr || []) rows.push(row('OCR', 'kb-type-off', o.name, (ocrLabel[o.state] || 'OCR') + (o.error ? ' : ' + o.error : ''), o.state === 'error'));
   for (const path of skipped) rows.push(row('!', 'kb-type-off', path, 'non lu', true));
   el('overview').replaceChildren(...rows);
-  const pct = Math.min(100, Math.round(Math.max(used / 1500000, docs.length / 200) * 100));
+  const pct = Math.min(100, Math.round(used / 20000000 * 100));
   el('meter-fill').style.width = pct + '%';
   el('meter-fill').dataset.level = pct > 90 ? 'high' : pct > 70 ? 'mid' : 'low';
-  el('meter-text').textContent = docs.length + ' / 200 documents · ' + kchars(used);
+  el('meter-text').textContent = docs.length + (docs.length > 1 ? ' documents · ' : ' document · ') + kchars(used);
   el('empty').hidden = docs.length > 0;
   suggestions(docs);
 }
@@ -121,8 +120,11 @@ function sourceCards(sources) {
     return details;
   });
 }
+// Les relations viennent du serveur en français : affichées dans la langue de la page
+const relation = t => (window.phnxPhrases && window.phnxPhrases.tr(t)) || t;
 const history = [];
 function showResult(question, res) {
+  montree = question;
   el('question').value = question;
   const cards = sourceCards(res.sources);
   el('sources').replaceChildren(...cards);
@@ -138,7 +140,43 @@ function showResult(question, res) {
   const req = res.queries || [];
   el('requetes').hidden = !req.length;
   el('requetes-liste').replaceChildren(...req.map(q => { const li = document.createElement('li'); li.textContent = q; return li; }));
+  const liens = res.links || [];
+  el('liens').hidden = !liens.length;
+  el('liens-liste').replaceChildren(...liens.map(l => {
+    const li = document.createElement('li'); let lu = document.createElement('span');
+    lu.textContent = l.de + ' → ' + relation(l.relation) + ' → ' + l.vers + ' ';
+    li.append(lu); renderAnswer(lu = document.createElement('span'), '[' + l.source + ']', cards); li.append(lu);
+    return li;
+  }));
+  el('cache').hidden = !res.cached;
   el('result').hidden = false;
+}
+// Place dans la file, demandée pendant que la question attend sa réponse
+function suivre(suivi) {
+  let fini = false, minuteur = 0;
+  const tour = async () => {
+    try {
+      const e = await request('GET', '/knowledge/queue?suivi=' + suivi);
+      if (fini) return;
+      if (e.etat === 'attente') status(e.avant === 1 ? '1 question avant la vôtre' : e.avant + ' questions avant la vôtre');
+      else if (e.etat === 'redaction') status('Rédaction de la réponse…');
+      else if (e.etat === 'recherche') status('Recherche dans votre base…');
+    } catch (err) { /* la place n'est qu'une information : la question continue */ }
+    if (!fini) minuteur = setTimeout(tour, 1500);
+  };
+  minuteur = setTimeout(tour, 600);
+  return () => { fini = true; clearTimeout(minuteur); };
+}
+let montree = '';                      // question dont la réponse est à l'écran
+async function poser(neuf) {
+  if (neuf) el('question').value = montree;
+  if (dirty) { location.hash = 'sources'; status('Enregistrez vos modifications avant de poser la question.'); el('form').querySelector('button[type=submit]').focus(); return; }
+  busy(el('ask'), true, 'Recherche en cours…'); el('result').hidden = true; status('Recherche dans votre base…');
+  const suivi = Array.from(crypto.getRandomValues(new Uint8Array(12)), x => x.toString(16).padStart(2, '0')).join(''), arreter = suivre(suivi);
+  try {
+    const q = el('question').value, res = await request('POST', '/knowledge/ask', neuf ? {question:q, suivi, neuf} : {question:q, suivi});
+    arreter(); showResult(q, res); pushHistory(q, res); status('');
+  } catch (err) { arreter(); status(err.message); } finally { busy(el('ask'), false); }
 }
 function pushHistory(question, res) {
   history.unshift({question, res});
@@ -158,11 +196,37 @@ function indexState(base) {
   if (left) { el('index-text').textContent = Math.floor(x.done / x.total * 100) + ' %'; el('index-bar').max = x.total; el('index-bar').value = x.done; }
   return left;
 }
+// Liens entre documents : ce qui est lu, et tout ce qui est relié à un nom
+function graphState(base) {
+  const g = base.graph || {};
+  el('graphe').hidden = !g.active;
+  if (!g.active) return;
+  el('graphe-text').textContent = Math.floor(g.done / Math.max(1, g.total) * 100) + ' %';
+  el('graphe-bar').max = g.total; el('graphe-bar').value = g.done;
+  el('graphe-noms').textContent = g.names; el('graphe-liens').textContent = g.links;
+}
+el('nom-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  busy(form, true, 'Recherche…');
+  el('nom-liste').replaceChildren(); el('nom-vide').textContent = '';
+  try {
+    const r = await request('GET', '/knowledge/links?name=' + encodeURIComponent(el('nom').value.trim()));
+    if (!r.liens.length) el('nom-vide').textContent = 'Aucun lien trouvé pour ce nom.';
+    el('nom-liste').replaceChildren(...r.liens.map(l => {
+      const li = document.createElement('li'), t = document.createElement('span'), d = document.createElement('small');
+      t.textContent = l.de + ' → ' + relation(l.relation) + ' → ' + l.vers; d.textContent = [l.document, l.lieu].filter(Boolean).join(' · ');
+      li.append(t, d); return li;
+    }));
+  } catch (e) { el('nom-vide').textContent = e.message; }
+  busy(form, false);
+});
 let sens = true;   // faux si la recherche par le sens est coupée : rien à signaler alors
 const pending = base => (base.ocr || []).some(o => o.state !== 'error') || (base.index && base.index.active && base.index.total > base.index.done);
 function showBase(base) {
   sens = !base.index || base.index.active;
   indexState(base);
+  graphState(base);
   overview(base);
   version = base.version; el('instructions').value = base.instructions;
   el('docs').replaceChildren(); base.documents.forEach(d => addDoc(d.title, d.text, d.file || '', !!d.readonly));
@@ -213,21 +277,13 @@ el('file').onchange = async e => {
 el('form').onsubmit = async e => {
   e.preventDefault(); busy(el('form'), true, 'Enregistrement…');
   try {
-    const documents = [...el('docs').children].map(box => ({title:box.querySelector('input').value,text:box.querySelector('textarea').value,file:box.dataset.file||'',readonly:!!box.dataset.readonly}));
+    const documents = [...el('docs').children].map(box => ({title:box.querySelector('input').value,text:box.dataset.readonly ? '' : box.querySelector('textarea').value,file:box.dataset.file||'',readonly:!!box.dataset.readonly}));
     const saved = await request('PUT', '/knowledge', {version, instructions:el('instructions').value, documents});
     showBase(saved); dirty = false; el('save-state').textContent = ''; status('Base enregistrée.');
   } catch (err) { status(err.message); } finally { busy(el('form'), false); }
 };
-el('ask').onsubmit = async e => {
-  e.preventDefault();
-  if (dirty) { location.hash = 'sources'; status('Enregistrez vos modifications avant de poser la question.'); el('form').querySelector('button[type=submit]').focus(); return; }
-  busy(el('ask'), true, 'Recherche en cours…'); el('result').hidden = true; status('Recherche dans votre base…');
-  try {
-    const res = await request('POST', '/knowledge/ask', {question:el('question').value});
-    const q = el('question').value;
-    showResult(q, res); pushHistory(q, res); status('');
-  } catch (err) { status(err.message); } finally { busy(el('ask'), false); }
-};
+el('ask').onsubmit = e => { e.preventDefault(); poser(false); };
+el('refaire').onclick = () => poser(true);
 const countDocs = () => {
   const n = el('docs').children.length;
   el('count').textContent = n ? '· ' + n + (n === 1 ? ' document' : ' documents') : '· Aucun document';
