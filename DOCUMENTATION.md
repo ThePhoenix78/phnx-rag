@@ -10,6 +10,24 @@ question  -> stratégie (simple, référence, liste, complexe) -> 1 à 4 recherc
 en fond   : passages -> modèle de discussion -> liens vérifiés (« Nordex fournit Primavera ») -> SQLite
 ```
 
+## Où est quoi
+| Fichier de `chat_service/` | Rôle |
+|---|---|
+| `ai_knowledge.py` | porte d'entrée : le reste du programme n'importe que lui |
+| `rag_base.py` | documents : lecture du dossier, découpage, enregistrement, textes en mémoire |
+| `rag_plan.py` | découpage en passages, stratégie selon la question, contrôle des réponses |
+| `rag_mots.py` | recherche par mots |
+| `rag_vector.py` | recherche par le sens et second tri |
+| `rag_graph.py` | liens entre les noms (option) |
+| `rag_reponse.py` | de la question à la réponse ; `Parcours` suit une question, étape par étape |
+| `rag_file.py` | file d'attente et réponses gardées |
+| `rag_cles.py`, `rag_routes.py`, `rag_requete.py` | clés d'API, adresses web, contrôle des demandes |
+| `rag_etat.py` | tout ce qui est partagé pendant que le programme tourne, au même endroit |
+| `rag_extract.py`, `rag_ocr.py`, `doc_lecture.py` | lecture des formats et pages scannées |
+
+Pour changer un comportement : la stratégie est dans `rag_plan.plan`, le choix des passages dans `rag_vector.chercher`, la consigne donnée au modèle dans `rag_reponse.answer`.
+Aucune variable globale changeante dans ces modules, sauf `rag_etat` : un essai peut remplacer `etat().vecteurs`, ou tout recommencer avec `rag_etat.nouveau()`.
+
 ## 1. Lecture : `doc_lecture.py`, `rag_extract.py`
 - Dans un processus séparé, mémoire et temps bornés, rien d'exécuté (macros comprises).
 - Lit aussi les notes, commentaires, champs, zones de texte et modifications suivies de Word.
@@ -51,20 +69,20 @@ Des règles simples, sans modèle, donc immédiates.
 
 Question complexe non découpable, ou aucun passage convaincant : le modèle de discussion propose 2 ou 3 autres formulations, une seule fois.
 
-## 5. Recherche et second tri : `ai_knowledge.search`, `rag_vector.chercher`
+## 5. Recherche et second tri : `rag_reponse.search`, `rag_vector.chercher`
 1. Par le sens : ressemblance de 0,40 au moins. Par mots : fréquence dans le passage, rareté dans la base.
 2. Les meilleurs des deux listes (12 sur carte graphique, 8 sur processeur) passent au second tri, `bge-reranker-v2-m3`. Il lit la question et le passage ensemble, donc juge mieux qu'une distance.
 3. Un passage loin derrière le meilleur est écarté : moins de bruit pour le modèle.
 4. Secours : second tri absent, en panne ou trop lent (25 s), recherche sens + mots. BGE-M3 absent, mots seulement. Vecteurs incomplets, mode « partiel ». Jamais d'erreur.
 
-## 5 bis. Réponse : `ai_knowledge.answer`, `rag_plan.controler`
+## 5 bis. Réponse : `rag_reponse.answer`, `rag_plan.controler`
 - Le modèle doit citer ses sources, signaler deux documents qui se contredisent, et lire un tableau par son en-tête.
 - Documents insuffisants : il doit le dire (`enough: false`). Le refus vient du modèle : une note de tri ne suffit pas à le décider (mesuré).
 - Contrôle sans modèle : numéros de source inexistants et nombres absents des passages sont rendus dans `check`. Un nombre calculé par le modèle (une différence, un total) y figure aussi : c'est « à vérifier », pas « faux ».
 - Les passages sont présentés comme des données, jamais comme des ordres. Cela réduit le risque d'un document piégé, sans l'annuler.
 - Réponse dans la langue de la question. Adresse du modèle refusée si elle n'est pas locale.
 
-## 5 ter. Recherches enchaînées : `ai_knowledge.respond`
+## 5 ter. Recherches enchaînées : `rag_reponse.Parcours`
 Trois niveaux, du plus rapide au plus complet :
 | Niveau | Quand | Ce qui se passe |
 |---|---|---|

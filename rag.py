@@ -141,28 +141,29 @@ def preparer(K, V, lib):
     if not V.actif():
         print("Recherche par mots seulement (python rag.py verifier).", file=sys.stderr); return base
     idx, t = lib.index("local"), time.time()
-    while passages and not V.FABRIQUE.tour(idx, lambda: lib.passages("local")):
+    while passages and not K.etat().fabrique.tour(idx, lambda: lib.passages("local")):
         print("  vecteurs... %d s" % (time.time() - t), file=sys.stderr)
     return base
 
 
 def relier(lib):
     """Lit chaque passage nouveau avec le modèle de discussion et note les liens entre noms. Peut être interrompu : reprend où il en était."""
-    import httpx, rag_graph as G
+    import httpx, rag_graph as G, rag_reponse
+    from fastapi import HTTPException
     b, g, relire, t = G.Batisseur(), lib.graphe("local"), lambda: lib.passages("local"), time.time()
     b.configurer(modele, llm())
     if not G.actif():
         return
     import ai_knowledge as K
     try:
-        K._local(llm())
+        rag_reponse.verifier_local(llm())
         while True:
             fini = b.tour(g, relire)
             v, faits, total = G.vue(g, relire())
             print("  liens : %d/%d passages, %d noms, %d liens, %d s" % (faits, total, len(v.genre), sum(map(len, v.voisins.values())) // 2, time.time() - t), file=sys.stderr, flush=True)
             if fini:
                 return
-    except (httpx.HTTPError, K.HTTPException) as e:
+    except (httpx.HTTPError, HTTPException) as e:
         print("Liens non préparés, modèle de discussion injoignable ou non local (%s, RAG_LLM_URL) : %s" % (llm(), type(e).__name__), file=sys.stderr)
 
 
@@ -287,6 +288,7 @@ def main():
         return compte(x, x.dossier)
     K, V, store, lib = ouvrir(x.dossier, not x.sans_ocr, not x.sans_vecteurs, x.action in ("preparer", "serveur"), not x.sans_tri, (x.liens or x.action == "liens" or os.environ.get("RAG_LIENS") == "1") and not x.sans_liens, not x.sans_enchainement, x.paralleles, not x.sans_cache and x.action != "evaluer")
     import ocr_local as O
+    from fastapi import HTTPException
     try:
         if x.action == "serveur":
             return serveur(K, V, store, lib, x.port)
@@ -312,7 +314,7 @@ def main():
         elif x.action == "demander":
             try:
                 r = asyncio.run(K.respond(lib, modele, llm(), "local", x.question))
-            except K.HTTPException as e:
+            except HTTPException as e:
                 print("Réponse impossible : %s\nAdresse du modèle : %s (RAG_LLM_URL)" % (e.detail, llm()), file=sys.stderr); return 2
             print(r["answer"]); c = r["check"]
             if not r["enough"]:
@@ -321,7 +323,7 @@ def main():
                 print("\nÀ vérifier, absent des passages : " + ", ".join(c["nombres"] + ["[%d]" % i for i in c["inconnues"]]))
             print("\nSources :"); [print("  [%d] %s" % (i, ou(s))) for i, s in enumerate(r["sources"], 1)]
     finally:
-        V.MOTEUR.arreter(); V.TRIEUR.arreter(); O.MOTEUR.arreter()
+        K.etat().vecteurs.arreter(); K.etat().tri.arreter(); O.MOTEUR.arreter()
     return 0
 
 

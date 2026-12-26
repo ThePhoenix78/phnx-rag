@@ -42,7 +42,7 @@ class Tri:
     def budget(s): return 12
     def repos(s): pass
 @pytest.fixture
-def t(b, monkeypatch): x = Tri(); monkeypatch.setenv("PHNX_RAG_TRI", "1"); monkeypatch.setattr(V, "TRIEUR", x); b.t = x; return b
+def t(b, monkeypatch): x = Tri(); monkeypatch.setenv("PHNX_RAG_TRI", "1"); monkeypatch.setattr(E.etat(), "tri", x); b.t = x; return b
 def test_second_tri_ordonne_et_ecarte(t): t.put([("A", "location fin"), ("B", "location fin MOYEN"), ("C", "location fin OUI")]); t.prepare(); r = t.ask("rompre mon bail"); assert titres(r)[0] == "C.md" and r["search"] == "sens+mots+tri" and "A.md" not in titres(r)
 def test_second_tri_en_panne(t): t.put([BAIL, PLAT]); t.prepare(); t.t.panne = True; r = t.ask("rompre mon bail"); assert titres(r) == ["Contrat.md"] and r["search"] == "sens+mots"
 def test_second_tri_sans_vecteurs(t): t.put([BAIL, FACT]); t.prepare(); t.f.panne = True; r = t.ask("La facture FA-1207"); assert titres(r) == ["Compta.md"] and r["search"] == "mots+tri"
@@ -51,10 +51,10 @@ def test_question_double_deux_sources(t): t.put([("Bail", "location fin OUI")] +
 def test_autre_vocabulaire_si_rien_de_convaincant(t, monkeypatch):
     n = []
     async def ref(e, m, q): n.append(q); return ["facture payée"]
-    monkeypatch.setattr(K, "reformuler", ref); t.put([("Compta", "facture payée OUI"), PLAT]); t.prepare(); r = t.ask("Où en est la note du plombier ?"); assert titres(r) == ["Compta.md"] and r["queries"] == ["facture payée"] and len(n) == 1; n.clear(); t.ask("facture payée ?"); assert n == []
+    monkeypatch.setattr(RP, "reformuler", ref); t.put([("Compta", "facture payée OUI"), PLAT]); t.prepare(); r = t.ask("Où en est la note du plombier ?"); assert titres(r) == ["Compta.md"] and r["queries"] == ["facture payée"] and len(n) == 1; n.clear(); t.ask("facture payée ?"); assert n == []
 def test_reformulation_garde_la_premiere_recherche(t, monkeypatch):
     async def ref(e, m, q): return ["facture payée"]
-    monkeypatch.setattr(K, "reformuler", ref); t.t.noter = lambda q, l, d: [-5.0 if q != "facture payée" or "MOYEN" not in x else -3.0 for x in l]; t.put([("Bail", "location fin")] + [("F%d" % i, "facture payée MOYEN n%d" % i) for i in range(9)]); t.prepare(); r = t.ask("rompre mon bail"); assert "Bail.md" in titres(r) and any(x[0] == "F" for x in titres(r)) and len(r["sources"]) <= 12
+    monkeypatch.setattr(RP, "reformuler", ref); t.t.noter = lambda q, l, d: [-5.0 if q != "facture payée" or "MOYEN" not in x else -3.0 for x in l]; t.put([("Bail", "location fin")] + [("F%d" % i, "facture payée MOYEN n%d" % i) for i in range(9)]); t.prepare(); r = t.ask("rompre mon bail"); assert "Bail.md" in titres(r) and any(x[0] == "F" for x in titres(r)) and len(r["sources"]) <= 12
 def test_reponse_du_modele(monkeypatch):
     class R:
         def raise_for_status(s): pass
@@ -64,9 +64,9 @@ def test_reponse_du_modele(monkeypatch):
         async def __aenter__(s): return s
         async def __aexit__(s, *a): pass
         async def post(s, u, json): return x
-    x = R(); monkeypatch.setattr(K.httpx, "AsyncClient", C); f = lambda t: (setattr(x, "t", t), asyncio.run(K.answer("http://127.0.0.1:1", "m", "q ?", "", [{"title": "a", "text": "b"}])))[1]
+    x = R(); monkeypatch.setattr(RP.httpx, "AsyncClient", C); f = lambda t: (setattr(x, "t", t), asyncio.run(RP.answer("http://127.0.0.1:1", "m", "q ?", "", [{"title": "a", "text": "b"}])))[1]
     assert f("[PREUVES INSUFFISANTES] Le prix manque.") == ("Le prix manque.", False) and f("**[Preuves insuffisantes]** Rien.")[1] is False and f("Oui [1].") == ("Oui [1].", True) and f("[PREUVES INSUFFISANTES]")[0]
-    x.t = 'bla ["un deux", "trois quatre"]'; assert asyncio.run(K.reformuler("http://127.0.0.1:1", "m", "q")) == ["un deux", "trois quatre"]; pytest.raises(K.HTTPException, lambda: asyncio.run(K.reformuler("http://ailleurs.test", "m", "q")))
+    x.t = 'bla ["un deux", "trois quatre"]'; assert asyncio.run(RP.reformuler("http://127.0.0.1:1", "m", "q")) == ["un deux", "trois quatre"]; pytest.raises(RP.HTTPException, lambda: asyncio.run(RP.reformuler("http://ailleurs.test", "m", "q")))
 def test_journal_sans_contenu(t):
     t.put([("SecretTitre", "location fin OUI")]); t.prepare(); p = t.lib.folder / "rag_journal.jsonl"; p.unlink(missing_ok=True); t.ask("rompre mon bail MOTPRIVE"); l = p.read_text(encoding="utf-8"); d = json.loads(l); assert d["sources"] == 1 and d["mode"] == "sens+mots+tri" and not any(m in l for m in ("MOTPRIVE", "Secret", "alice", "location")); p.write_text("x" * 1_000_001); t.ask("bail"); assert p.stat().st_size < 1000 and p.with_suffix(".1.jsonl").exists(); p.unlink(); p.with_suffix(".1.jsonl").unlink()
 def test_pdf_page_citee(tmp_path):
@@ -99,7 +99,7 @@ def test_marqueur_seulement_au_debut(monkeypatch):
         async def __aenter__(s): return s
         async def __aexit__(s, *a): pass
         async def post(s, u, json): return x
-    x = R(); monkeypatch.setattr(K.httpx, "AsyncClient", C); f = lambda t: (setattr(x, "t", t), asyncio.run(K.answer("http://127.0.0.1:1", "m", "q ?", "", [{"title": "a", "text": "b"}])))[1]
+    x = R(); monkeypatch.setattr(RP.httpx, "AsyncClient", C); f = lambda t: (setattr(x, "t", t), asyncio.run(RP.answer("http://127.0.0.1:1", "m", "q ?", "", [{"title": "a", "text": "b"}])))[1]
     assert f("Des preuves insuffisantes ont annulé le procès [1].")[1] is True and f("[INSUFFICIENT EVIDENCE] The price is missing.") == ("The price is missing.", False) and f("# Prix\n\n[PREUVES INSUFFISANTES]\n\nAbsent [1].") == ("# Prix\n\nAbsent [1].", False)
 def test_tri_repli_processeur_et_verrou(monkeypatch, tmp_path):
     T = V.Trieur(); vus = []; monkeypatch.setattr(V, "CARTE", "auto"); monkeypatch.setattr(V, "carte", lambda: "GPU-x")

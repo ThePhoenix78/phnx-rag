@@ -2,10 +2,11 @@ import sys; sys.path.insert(0, "F:/video/chat_service/tests")
 from conftest import *
 from test_ai import ai  # noqa: F401
 import ai_knowledge as kb
+import rag_base, rag_etat, rag_mots, rag_reponse, rag_routes  # noqa: F401
 
 
 def test_max_docs_cap():
-    assert kb.MAX_DOCS == 200
+    assert not hasattr(kb, 'MAX_DOCS')
 
 
 def test_private_knowledge(client, ai, monkeypatch):
@@ -24,7 +25,7 @@ def test_private_knowledge(client, ai, monkeypatch):
         assert model and instructions == base["instructions"]
         assert [s["title"] for s in sources] == ["Procédure.md"]
         return "LUNE-798 [1]", True
-    monkeypatch.setattr(kb, "answer", reply)
+    monkeypatch.setattr(rag_reponse, "answer", reply)
     data = {"question":"Quel code pour Azalee ?","user":"alice"}
     assert client.post(path+"/ask", headers=bob, json=data).json()["sources"] == []
     res = client.post(path+"/ask", headers=alice, json=data).json()
@@ -44,7 +45,7 @@ def test_instructions_only_and_bounds(client, ai, monkeypatch):
     async def reply(endpoint, model, question, instructions, sources, genre='simple'):
         assert instructions == base["instructions"] and sources == []
         return "Phare", True
-    monkeypatch.setattr(kb, "answer", reply)
+    monkeypatch.setattr(rag_reponse, "answer", reply)
     assert client.post(path+"/ask", headers=headers, json={"question":"Quel nom ?"}).json()["answer"] == "Phare"
 
 
@@ -76,7 +77,7 @@ def test_rag_api_keys(client, ai, monkeypatch):
     assert client.get(path + "/keys", headers=bob).json()["keys"] == []
     async def reply(endpoint, model, question, instructions, sources, genre='simple'):
         return "LUNE-798 [1]", True
-    monkeypatch.setattr(kb, "answer", reply)
+    monkeypatch.setattr(rag_reponse, "answer", reply)
     q = {"question": "Quel code pour Azalee ?"}
     assert client.post(public, json=q).status_code == 401
     assert client.post(public, json=q, headers={"Authorization": "Bearer rag_faux"}).status_code == 401
@@ -121,7 +122,7 @@ def test_rag_cloud_folder_and_isolation(client, ai, monkeypatch):
     async def reply(endpoint, model, question, instructions, sources, genre='simple'):
         seen.extend(s["text"] for s in sources)
         return "ok", True
-    monkeypatch.setattr(kb, "answer", reply)
+    monkeypatch.setattr(rag_reponse, "answer", reply)
     for k in client.get(path + "/keys", headers=auth(alice)).json()["keys"]:
         client.delete(path + "/keys/" + k["id"], headers=auth(alice))
     key = client.post(path + "/keys", headers=auth(alice), json={"name": "A", "days": 30}).json()

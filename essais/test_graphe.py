@@ -3,13 +3,13 @@ import json, os, sqlite3, sys, threading, time; sys.path.insert(0, os.path.dirna
 from test_rag_vector import *; from test_rag_vector import b as _b, Faux  # noqa
 for _n in [n for n in globals() if n.startswith("test_")]: del globals()[_n]
 import rag_graph as G, rag_plan as P, httpx
-VRAI = K.answer
+VRAI = RP.answer
 def psg(*l): return [{"title": t, "text": x, "file": t, "passage": i, "section": "", "lieu": "", "date": 0} for i, (t, x) in enumerate(l)]
 ATLAS = [("cr.md", "Le projet Atlas utilise Primavera pour son planning."), ("contrat.md", "Nordex fournit Primavera à toute la société."), ("annuaire.md", "Léa Roy travaille pour Nordex, poste 412."), ("cantine.md", "Le menu du mardi change.")]
 LIENS = {"cr.md": [("Atlas", "projet", "UTILISE", "Primavera", "produit")], "contrat.md": [("Nordex", "organisation", "FOURNIT", "Primavera", "produit")], "annuaire.md": [("Léa Roy", "personne", "TRAVAILLE_POUR", "Nordex", "organisation")]}
 @pytest.fixture
 def g(tmp_path, monkeypatch):
-    monkeypatch.setenv("PHNX_RAG_GRAPH", "1"); monkeypatch.setenv("PHNX_RAG_VECTORS", "0"); G._VUES.clear(); x = G.Graphe(tmp_path, "alice")
+    monkeypatch.setenv("PHNX_RAG_GRAPH", "1"); monkeypatch.setenv("PHNX_RAG_VECTORS", "0"); E.etat().vues.vues.clear(); x = G.Graphe(tmp_path, "alice")
     def remplir(ps, liens=LIENS):
         x.lire(set(G.cles(ps)))
         for k, p in zip(G.cles(ps), ps): x.noter(k, liens.get(p["title"], []), "m")
@@ -44,7 +44,7 @@ def test_hors_sujet_non_ajoute(g, monkeypatch): monkeypatch.setattr(V, "tri_acti
 def test_panne_sans_effet(g, monkeypatch):
     monkeypatch.setattr(V, "tri_actif", lambda: True); ps = psg(*ATLAS); g.remplir(ps)
     def boum(q, l): raise OSError("x")
-    assert G.completer(g, ps, "Atlas ?", [], boum)[0] == []; g.chemin.write_bytes(b"abime" * 999); G._VUES.clear(); assert G.completer(g, ps, "Atlas ?", [])[0] == [] and G.inventaire(g, ps, "Liste les projets", []) == []
+    assert G.completer(g, ps, "Atlas ?", [], boum)[0] == []; g.chemin.write_bytes(b"abime" * 999); E.etat().vues.vues.clear(); assert G.completer(g, ps, "Atlas ?", [])[0] == [] and G.inventaire(g, ps, "Liste les projets", []) == []
 def test_nom_partout_ne_relie_rien(g):
     ps = psg(*[("d%d.md" % i, "Kerlann utilise Outil%d." % i) for i in range(40)]); g.remplir(ps, {"d%d.md" % i: [("Kerlann", "organisation", "UTILISE", "Outil%d" % i, "produit")] for i in range(40)}); v = G.vue(g, ps)[0]; assert {i for i, d, _ in v.chemins([("outil3", "")], 3)} == {3}
 def test_document_supprime_emporte_ses_liens_pas_ceux_des_autres(g):
@@ -125,7 +125,7 @@ def test_attend_aussi_avec_llama(srv):
     x = srv["x"]; srv["/health"] = {"status": "ok"}; assert x.libre(); srv["/v1/models"] = {"data": [{"id": "m", "status": {"value": "unloaded"}}]}; assert not x.libre(); srv["/v1/models"] = {"data": [{"id": "autre", "status": {"value": "loaded"}}]}; assert not x.libre(); srv["/v1/models"] = {"data": [{"id": "m", "status": {"value": "loaded"}}]}; srv["/slots"] = [{"is_processing": True}]; assert not x.libre()
 @pytest.fixture
 def c(b, monkeypatch):
-    dem = []; monkeypatch.setenv("PHNX_RAG_GRAPH", "1"); monkeypatch.setattr(G.BATISSEUR, "demander", lambda g, r: dem.append((g, r))); m = Mod(monkeypatch); b.m = m
+    dem = []; monkeypatch.setenv("PHNX_RAG_GRAPH", "1"); monkeypatch.setattr(E.etat().batisseur, "demander", lambda g, r: dem.append((g, r))); m = Mod(monkeypatch); b.m = m
     def graphe(u="alice"):
         b.get(u); x = bat()
         while dem:
@@ -136,7 +136,7 @@ def c(b, monkeypatch):
         l, vus, b.rel = list(reps), [], []
         async def rep(e, m, q, i, s, g="simple"): vus.append([x["title"] for x in s]); a, t = l.pop(0) if len(l) > 1 else l[0]; return t, a
         async def relais(e, m, q, s, manque, faites): b.rel.append((manque, list(faites))); return [x for x in rel if x not in faites]
-        monkeypatch.setattr(K, "answer", rep); monkeypatch.setattr(K, "relayer", relais); return vus
+        monkeypatch.setattr(RP, "answer", rep); monkeypatch.setattr(RP, "relayer", relais); return vus
     b.scenario = scenario; b.graphe = graphe; b.ch = lambda u="alice": b.lib.graphe(u).chemin; yield b
     for u in b.h: b.lib.graphe(u).effacer()
 DOC = [(a[:-3], t) for a, t in ATLAS]
@@ -150,7 +150,7 @@ def test_recherche_enchainee(c):
 def test_deux_detours_au_plus(c, monkeypatch):
     c.put(DOC + [("e%d" % i, "étape%d suivante" % i) for i in range(5)]); v = c.scenario([], (False, "non")); n = []
     async def relais(*a): n.append(1); return ["étape%d" % len(n)]
-    monkeypatch.setattr(K, "relayer", relais); r = c.ask("planning Atlas"); assert len(n) == 2 and len(v) == 3 and r["enough"] is False and len(r["queries"]) == 2
+    monkeypatch.setattr(RP, "relayer", relais); r = c.ask("planning Atlas"); assert len(n) == 2 and len(v) == 3 and r["enough"] is False and len(r["queries"]) == 2
 def test_rien_a_chercher_on_s_arrete(c): c.put(DOC); v = c.scenario([], (False, "non")); r = c.ask("planning Atlas"); assert len(v) == 1 and not r["enough"]
 def test_partie_de_reponse(c): c.put(DOC); c.scenario([], (None, "Une partie [1]")); assert c.ask("planning Atlas")["enough"] is True
 def test_sans_graphe_les_detours_restent(c, monkeypatch): c.put(DOC); c.graphe(); v = c.scenario(["Primavera fournisseur"], (False, "non"), (True, "Nordex [2]")); monkeypatch.setenv("PHNX_RAG_GRAPH", "0"); r = c.ask("planning Atlas"); assert len(v) == 2 and r["enough"] and r["queries"] and r["links"] == [] and "+liens" not in r["search"]
@@ -180,19 +180,19 @@ def test_ligne_technique_retiree():
 def test_suite_ecrite_dans_la_reponse(c): c.put(DOC); v = c.scenario(["jamais demandé"], (False, 'Il manque qui fournit.\nRECHERCHES: ["Nordex fournit"]'), (True, "Nordex [2]")); r = c.ask("planning Atlas"); assert not c.rel and r["queries"] == ["Nordex fournit"] and r["answer"] == "Nordex [2]" and v[1][:2] == ["cr.md", "contrat.md"]
 def test_aucune_suite_possible(c): c.put(DOC); v = c.scenario(["x"], (False, "Absent.\nRECHERCHES: []")); r = c.ask("planning Atlas"); assert not c.rel and len(v) == 1 and r["answer"] == "Absent." and not r["enough"]
 def test_panne_au_second_tour_garde_la_premiere(c, monkeypatch):
-    c.put(DOC); c.scenario(["Primavera fournit"], (None, "Partie utile [1]")); un = K.answer; n = []
+    c.put(DOC); c.scenario(["Primavera fournit"], (None, "Partie utile [1]")); un = RP.answer; n = []
     async def rep(*a):
         n.append(1)
-        if len(n) > 1: raise K.HTTPException(503, "x")
+        if len(n) > 1: raise RP.HTTPException(503, "x")
         return await un(*a)
-    monkeypatch.setattr(K, "answer", rep); r = c.ask("planning Atlas"); assert r["answer"] == "Partie utile [1]" and titres(r) == ["cr.md"] and len(n) == 2
+    monkeypatch.setattr(RP, "answer", rep); r = c.ask("planning Atlas"); assert r["answer"] == "Partie utile [1]" and titres(r) == ["cr.md"] and len(n) == 2
 def test_trop_long_au_second_tour(c, monkeypatch):
-    import asyncio; c.put(DOC); c.scenario(["Primavera fournit"], (None, "Partie utile [1]")); un = K.answer; n = []
+    import asyncio; c.put(DOC); c.scenario(["Primavera fournit"], (None, "Partie utile [1]")); un = RP.answer; n = []
     async def rep(*a):
         n.append(1)
         if len(n) > 1: await asyncio.sleep(30)
         return await un(*a)
-    monkeypatch.setattr(K, "answer", rep); monkeypatch.setattr(K, "DUREE_MAX", 4); t = time.time(); r = c.ask("planning Atlas"); assert r["answer"] == "Partie utile [1]" and time.time() - t < 12
+    monkeypatch.setattr(RP, "answer", rep); monkeypatch.setattr(RP, "DUREE_MAX", 4); t = time.time(); r = c.ask("planning Atlas"); assert r["answer"] == "Partie utile [1]" and time.time() - t < 12
 def test_partie_jamais_remplacee_par_rien(c): c.put(DOC); c.scenario(["Primavera fournit"], (None, "Partie utile [1]"), (False, "Rien.")); r = c.ask("planning Atlas"); assert r["answer"] == "Partie utile [1]" and titres(r) == ["cr.md"]
 def test_moteur_en_panne_passage_garde(g, monkeypatch):
     ps, x = psg(*ATLAS), bat()
@@ -207,7 +207,7 @@ def test_texte_legitime_garde(): f = lambda t: P.suites(t, "q", False); assert f
 def test_sujet_pas_une_salutation(): assert P.sujet("Bonjour,\nCompte rendu du chantier Iris\nTexte") == "Compte rendu du chantier Iris" and P.sujet("CONFIDENTIEL\nBail du local Nord\nx") == "Bail du local Nord" and P.sujet("De : a@b.fr\nÀ : c\nDate : 3\nBonjour") == "" and P.sujet("Compte rendu, projet Iris\nx") == "Compte rendu, projet Iris" and P.sujet("Demande de congés\nx") == "Demande de congés"
 def test_quelles_questions_sont_des_listes(): assert all(map(G.liste, ("Sur quels chantiers sert Robustra ?", "Quelles sont nos sociétés, quelles entreprises ?", "Où Acoustique Delta intervient-il ?"))) and not any(map(G.liste, ("Quels numéros composer pour Nordex ?", "Où est le siège ?", "Quelles vis pour le bois ?")))
 def test_grosse_base_page_allegee(c, monkeypatch):
-    c.put(DOC); d = c.get()["documents"]; assert all(x["chars"] == len(x["text"]) for x in d); monkeypatch.setattr(K, "ALLEGE", 10); b = c.lib.read("alice"); b["documents"][0]["readonly"] = True; e = c.lib.status("alice", b)["documents"]; assert e[0]["text"] == "" and e[0]["chars"] > 0 and e[1]["text"] and b["documents"][0]["text"]
+    c.put(DOC); d = c.get()["documents"]; assert all(x["chars"] == len(x["text"]) for x in d); monkeypatch.setattr(RB, "ALLEGE", 10); b = c.lib.read("alice"); b["documents"][0]["readonly"] = True; e = c.lib.status("alice", b)["documents"]; assert e[0]["text"] == "" and e[0]["chars"] > 0 and e[1]["text"] and b["documents"][0]["text"]
 def test_reponse_reduite_a_un_numero():
     import asyncio; from http.server import BaseHTTPRequestHandler, HTTPServer; n = []
     class H(BaseHTTPRequestHandler):

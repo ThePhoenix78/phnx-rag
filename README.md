@@ -1,7 +1,9 @@
 # Moteur RAG de Phnx
-Version 5 du 25/12/2026. Il répond à des questions à partir de vos documents, en local : recherche par le sens et par mots, second tri des passages, liens entre documents, réponse avec ses sources.
+Version 6 du 26/12/2026. Il répond à des questions à partir de vos documents, en local : recherche par le sens et par mots, second tri des passages, liens entre documents, réponse avec ses sources.
 
-**Nouveau dans la version 5**
+**Nouveau dans la version 6** : même comportement, code réorganisé pour être repris facilement. Le plan des fichiers est au début de `DOCUMENTATION.md`.
+
+**Version 5**
 - File d'attente : plusieurs personnes peuvent poser leurs questions ; chacune passe à son tour et voit sa place.
 - Une question simple passe devant les étapes d'une longue question.
 - `--paralleles 2` : deux demandes en même temps, si votre modèle de discussion sait le faire (`llama-server -np 2`). **Coupé par défaut.**
@@ -111,7 +113,7 @@ Limites : aucun nombre maximal de documents ; 50 Mo par fichier, 20 millions de 
 | Dossier ou fichier | Contenu |
 |---|---|
 | `rag.py` | commande et serveur autonomes |
-| `chat_service/ai_knowledge.py`, `rag_vector.py`, `rag_graph.py`, `rag_plan.py`, `rag_extract.py`, `rag_ocr.py`, `lo_convert.py`, `jsonstore.py`, `doc_lecture.py`, `pdf_engine.py`, `media_conversion.py`, `analysis_jail.py` | le moteur en service sur Phnx. Deux adaptations : `doc_lecture.py` accepte un « venv » Windows, `media_conversion.py` arrête les moteurs avec le programme hors de Windows |
+| `chat_service/ai_knowledge.py`, `rag_*.py`, `lo_convert.py`, `jsonstore.py`, `doc_lecture.py`, `pdf_engine.py`, `media_conversion.py`, `analysis_jail.py` | le moteur en service sur Phnx. Deux adaptations : `doc_lecture.py` accepte un « venv » Windows, `media_conversion.py` arrête les moteurs avec le programme hors de Windows |
 | `chat_service/ocr_qualite.py` | contrôle de qualité de l'OCR, identique à celui du service OCR de Phnx |
 | `chat_service/ocr_local.py` | OCR sans service à installer, écrit pour cette version |
 | `chat_service/droits.py`, `chat_service/lecture_simple.py` | comptes et droits ; lecture sans Landlock |
