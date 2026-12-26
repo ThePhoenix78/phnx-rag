@@ -132,4 +132,3 @@ Le moteur crée un dossier caché `.rag` dans vos documents : vecteurs, liens, r
 - Linux : il faut Landlock (noyau 6.2 ou plus) pour isoler la lecture. Sinon, `RAG_LECTURE_SIMPLE=1` l'accepte sans.
 - Hors de Windows, la limite de mémoire des moteurs n'est pas appliquée.
 - Liens : les noms sont relevés par un modèle de langage, qui peut en oublier ou se tromper de relation. Ils servent à trouver des passages, jamais de preuve.
-- Le code de Phnx n'a pas de licence déclarée : décidez-en avant de le redistribuer. Les bibliothèques gardent la leur.
