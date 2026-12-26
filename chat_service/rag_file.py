@@ -15,12 +15,13 @@ import os
 import re
 import threading
 import time
-from collections import OrderedDict
+from collections import OrderedDict, namedtuple
 
 
 def _entier(nom, defaut, maxi):
-    v = os.environ.get(nom, "")
-    return min(maxi, max(1, int(v))) if re.fullmatch(r"\d{1,3}", v) else defaut
+    """Réglage entier lu dans l'environnement, entre 1 et `maxi`."""
+    valeur = os.environ.get(nom, "")
+    return min(maxi, max(1, int(valeur))) if re.fullmatch(r"\d{1,3}", valeur) else defaut
 
 
 PLACES = _entier("CHAT_RAG_PARALLELE", 1, 8)
@@ -29,6 +30,7 @@ ATTENTE = 75.0                 # attente la plus longue pour une question, toute
 FILE_MAX, PAR_MEMBRE, PAR_API = 24, 4, 12          # questions en même temps : en tout, par membre (écran et clés d'API à part), et par clés d'API
 CACHE_MAX, CACHE_CARACTERES, CACHE_AGE = 300, 8_000_000, 24 * 3600
 _ordre = itertools.count(1)
+Gardee = namedtuple("Gardee", "base texte quand")
 
 
 class Occupe(Exception):
@@ -42,109 +44,126 @@ class Ticket:
         self.longue, self.etape, self.attendu, self.sautee = False, "attente", 0.0, False
 
 
+class Attente:
+    """Une question devant un guichet."""
+    def __init__(self, ticket):
+        self.ticket, self.depuis = ticket, time.monotonic()
+        self.boucle = asyncio.get_running_loop()
+        self.appel = self.boucle.create_future()       # terminé quand son tour arrive
+        self.servie = False
+
+    def ordre(self, maintenant):
+        """Courtes et patientes d'abord, puis l'ordre d'arrivée des questions."""
+        return self.ticket.longue and maintenant - self.depuis < PATIENCE, self.ticket.rang
+
+
 class Guichet:
+    """Sert quelques demandes à la fois. Utilisable depuis plusieurs boucles asyncio."""
     def __init__(self, places=None):
         self.places, self.verrou, self.servis, self.file = places, threading.Lock(), [], []
 
-    def _suivant(self, m):
-        """Ordre de passage : courtes et patientes d'abord, puis l'ordre d'arrivée des questions."""
-        return min(self.file, key=lambda a: self._cle(a, m))
-
-    @staticmethod
-    def _cle(a, m):
-        return (a[0].longue and m - a[1] < PATIENCE, a[0].rang)
-
     def _appeler(self):
+        """Donne les places libres. Appelé sous le verrou."""
         while self.file and len(self.servis) < (self.places or PLACES):
-            a = self._suivant(time.monotonic())
-            self.file.remove(a)
-            self.servis.append(a[0])
-            a[4].append(1)
+            maintenant = time.monotonic()
+            attente = min(self.file, key=lambda a: a.ordre(maintenant))
+            self.file.remove(attente)
+            self.servis.append(attente.ticket)
+            attente.servie = True
             try:
-                a[2].call_soon_threadsafe(lambda f=a[3]: f.done() or f.set_result(None))
+                attente.boucle.call_soon_threadsafe(lambda appel=attente.appel: appel.done() or appel.set_result(None))
             except RuntimeError:                       # la question n'existe plus : sa place revient aux autres
-                self.servis.remove(a[0])
+                self.servis.remove(attente.ticket)
 
-    def avant(self, t):
+    def avant(self, ticket):
         """Questions servies avant celle-ci, ou None si elle n'attend pas ici."""
         with self.verrou:
-            m = time.monotonic()
-            moi = next((a for a in self.file if a[0] is t), None)
-            return None if moi is None else len({x.rang for x in self.servis} | {a[0].rang for a in self.file if self._cle(a, m) < self._cle(moi, m)} - {t.rang})
+            maintenant = time.monotonic()
+            mienne = next((a for a in self.file if a.ticket is ticket), None)
+            if mienne is None:
+                return None
+            devant = {t.rang for t in self.servis} | {a.ticket.rang for a in self.file if a.ordre(maintenant) < mienne.ordre(maintenant)}
+            return len(devant - {ticket.rang})
 
-    async def prendre(self, t, delai):
-        boucle = asyncio.get_running_loop()
-        a = (t, time.monotonic(), boucle, boucle.create_future(), [])
+    async def prendre(self, ticket, delai):
+        """Attend une place, `delai` secondes au plus (Occupe ensuite). La place est à rendre avec `rendre`."""
+        attente = Attente(ticket)
         with self.verrou:
-            self.file.append(a)
+            self.file.append(attente)
             self._appeler()
         try:
-            await asyncio.wait_for(asyncio.shield(a[3]), max(0.01, delai))
-        except BaseException as e:                     # délai passé ou question abandonnée
+            await asyncio.wait_for(asyncio.shield(attente.appel), max(0.01, delai))
+        except BaseException as erreur:                # délai passé ou question abandonnée
             with self.verrou:
-                if a[4]:
-                    if t in self.servis:
-                        self.servis.remove(t)
-                elif a in self.file:
-                    self.file.remove(a)
+                if attente.servie:
+                    if ticket in self.servis:
+                        self.servis.remove(ticket)
+                elif attente in self.file:
+                    self.file.remove(attente)
                 self._appeler()
-            if isinstance(e, asyncio.TimeoutError):
+            if isinstance(erreur, asyncio.TimeoutError):
                 raise Occupe
             raise
         finally:
-            t.attendu += time.monotonic() - a[1]
+            ticket.attendu += time.monotonic() - attente.depuis
 
-    def rendre(self, t):
+    def rendre(self, ticket):
+        """Libère la place et appelle la question suivante."""
         with self.verrou:
-            if t in self.servis:
-                self.servis.remove(t)
+            if ticket in self.servis:
+                self.servis.remove(ticket)
             self._appeler()
 
 
-RECHERCHE, MODELE = Guichet(), Guichet()
-_SUIVI, _VERROU = {}, threading.Lock()
-
-
-def entrer(membre, nom="", api=False):
-    """Prend un ticket ; Occupe si trop de questions sont déjà là. Les applications ne peuvent pas remplir la file à elles seules."""
-    with _VERROU:
-        l = list(_SUIVI.values())
-        if len(l) >= FILE_MAX or sum(x.membre == membre and x.api == api for x in l) >= PAR_MEMBRE or api and sum(x.api for x in l) >= PAR_API:
-            raise Occupe
-        t = Ticket(membre, nom, api)
-        _SUIVI[t.rang] = t
-        return t
-
-
-def sortir(t):
-    with _VERROU:
-        _SUIVI.pop(t.rang, None)
-
-
-async def passer(guichet, t, etape, action, delai=None):
+async def passer(guichet, ticket, etape, action, delai=None):
     """Attend son tour, fait une étape, rend la place quoi qu'il arrive."""
-    await guichet.prendre(t, ATTENTE - t.attendu if delai is None else delai)
-    t.etape = etape
+    await guichet.prendre(ticket, ATTENTE - ticket.attendu if delai is None else delai)
+    ticket.etape = etape
     try:
         return await action()
     finally:
-        guichet.rendre(t)
-        t.etape = "attente"
+        guichet.rendre(ticket)
+        ticket.etape = "attente"
 
 
-def position(membre, nom):
-    """Pour l'écran : {"etat", "avant"}. Un membre ne voit que ses propres questions."""
-    with _VERROU:
-        t = next((x for x in reversed(_SUIVI.values()) if nom and x.nom == nom and x.membre == membre), None)
-    if t is None:
-        return {"etat": "inconnu", "avant": 0}
-    n = next((v for v in (RECHERCHE.avant(t), MODELE.avant(t)) if v is not None), None)
-    return {"etat": "attente", "avant": n} if n else {"etat": t.etape if t.etape != "attente" else "recherche", "avant": 0}
+class File:
+    """Les questions en cours et les deux guichets par où elles passent."""
+    def __init__(self):
+        self.recherche, self.modele = Guichet(), Guichet()
+        self.tickets, self.verrou = {}, threading.Lock()
+
+    def entrer(self, membre, nom="", api=False):
+        """Prend un ticket ; Occupe si trop de questions sont déjà là. Les applications ne peuvent pas remplir la file à elles seules."""
+        with self.verrou:
+            en_cours = list(self.tickets.values())
+            if len(en_cours) >= FILE_MAX or sum(t.membre == membre and t.api == api for t in en_cours) >= PAR_MEMBRE or api and sum(t.api for t in en_cours) >= PAR_API:
+                raise Occupe
+            ticket = Ticket(membre, nom, api)
+            self.tickets[ticket.rang] = ticket
+            return ticket
+
+    def sortir(self, ticket):
+        """La question est finie, répondue ou non."""
+        with self.verrou:
+            self.tickets.pop(ticket.rang, None)
+
+    def position(self, membre, nom):
+        """Pour l'écran : {"etat", "avant"}. Un membre ne voit que ses propres questions."""
+        with self.verrou:
+            ticket = next((t for t in reversed(self.tickets.values()) if nom and t.nom == nom and t.membre == membre), None)
+        if ticket is None:
+            return {"etat": "inconnu", "avant": 0}
+        avant = next((n for n in (self.recherche.avant(ticket), self.modele.avant(ticket)) if n is not None), None)
+        if avant:
+            return {"etat": "attente", "avant": avant}
+        return {"etat": ticket.etape if ticket.etape != "attente" else "recherche", "avant": 0}
 
 
 class Cache:
+    """Réponses déjà données. Clé : (compte, empreinte de la question) ; valeur : `Gardee`."""
+
     def __init__(self):
-        self.d, self.verrou, self.taille, self.signes = OrderedDict(), threading.Lock(), 0, {}
+        self.reponses, self.verrou, self.taille, self.signes = OrderedDict(), threading.Lock(), 0, {}
 
     @staticmethod
     def actif():
@@ -153,25 +172,27 @@ class Cache:
     @staticmethod
     def base(base, reglages):
         """Empreinte de tout ce qui peut changer la réponse : consignes, documents, dates, modèle et réglages."""
-        h = hashlib.sha256(json.dumps([base["instructions"], reglages], ensure_ascii=False, default=str).encode())
-        for x in base["documents"]:
-            for v in (x.get("file"), x.get("title"), x.get("date"), x.get("text")):
-                b = str(v or "").encode("utf-8", "replace")
-                h.update(b"%d:" % len(b) + b)
-        return h.hexdigest()
+        empreinte = hashlib.sha256(json.dumps([base["instructions"], reglages], ensure_ascii=False, default=str).encode())
+        for doc in base["documents"]:
+            for valeur in (doc.get("file"), doc.get("title"), doc.get("date"), doc.get("text")):
+                octets = str(valeur or "").encode("utf-8", "replace")
+                empreinte.update(b"%d:" % len(octets) + octets)
+        return empreinte.hexdigest()
 
     @staticmethod
-    def question(q):
+    def question(question):
         """Majuscules, espaces et ponctuation finale ne changent pas une question ; tout le reste compte."""
-        return hashlib.sha256(re.sub(r"[\s?.!…]+$", "", " ".join(q.split())).lower().encode("utf-8", "replace")).hexdigest()
+        simple = re.sub(r"[\s?.!…]+$", "", " ".join(question.split())).lower()
+        return hashlib.sha256(simple.encode("utf-8", "replace")).hexdigest()
 
-    def _oter(self, k):
-        self.taille -= self.d.pop(k)[2]
+    def _oter(self, cle):
+        self.taille -= len(self.reponses.pop(cle).texte)
 
     def oublier(self, membre):
+        """Plus aucune réponse de ce membre en mémoire."""
         with self.verrou:
-            for k in [k for k in self.d if k[0].lower() == membre.lower()]:
-                self._oter(k)
+            for cle in [cle for cle in self.reponses if cle[0].lower() == membre.lower()]:
+                self._oter(cle)
 
     def version(self, membre, signe):
         """Appelé en arrière-plan après un changement du dossier : les réponses d'avant ne restent pas en mémoire."""
@@ -180,26 +201,27 @@ class Cache:
             self.oublier(membre)
 
     def lire(self, membre, base, question):
+        """Réponse gardée pour cette question et cette version des documents, ou None."""
+        voulue = (membre, self.question(question))
         with self.verrou:
-            for k in [k for k, v in self.d.items() if k[0] == membre and v[0] != base or time.time() - v[3] > CACHE_AGE]:
-                self._oter(k)                          # un document a changé : tout ce qui date d'avant s'efface
-            v = self.d.get((membre, self.question(question)))
-            if v is None:
+            perimees = [cle for cle, gardee in self.reponses.items() if cle[0] == membre and gardee.base != base or time.time() - gardee.quand > CACHE_AGE]
+            for cle in perimees:                       # un document a changé : tout ce qui date d'avant s'efface
+                self._oter(cle)
+            gardee = self.reponses.get(voulue)
+            if gardee is None:
                 return None
-            self.d.move_to_end((membre, self.question(question)))
-            return json.loads(v[1])
+            self.reponses.move_to_end(voulue)
+            return json.loads(gardee.texte)
 
     def ranger(self, membre, base, question, reponse):
-        t, k = json.dumps(reponse, ensure_ascii=False), (membre, self.question(question))
-        if len(t) > 200_000:
+        """Garde une réponse ; les moins utilisées partent quand la mémoire prévue est pleine."""
+        texte, cle = json.dumps(reponse, ensure_ascii=False), (membre, self.question(question))
+        if len(texte) > 200_000:
             return
         with self.verrou:
-            if k in self.d:
-                self._oter(k)
-            self.d[k] = (base, t, len(t), time.time())
-            self.taille += len(t)
-            while len(self.d) > CACHE_MAX or self.taille > CACHE_CARACTERES:
-                self._oter(next(iter(self.d)))
-
-
-CACHE = Cache()
+            if cle in self.reponses:
+                self._oter(cle)
+            self.reponses[cle] = Gardee(base, texte, time.time())
+            self.taille += len(texte)
+            while len(self.reponses) > CACHE_MAX or self.taille > CACHE_CARACTERES:
+                self._oter(next(iter(self.reponses)))
