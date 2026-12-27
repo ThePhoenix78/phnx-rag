@@ -1,4 +1,4 @@
-"""Client du service de conversion LibreOffice (F:\\libreoffice_service, 127.0.0.1:40721) pour le cloud et l'assistant IA.
+"""Client du service de conversion LibreOffice (réglage CHAT_LO_URL) pour le cloud et l'assistant IA.
 
 Le service est local et protege par sa cle (X-LO-Key, fichier service.key). Les resultats sont gardes dans un cache
 (dossier lo_cache, nom = empreinte du contenu + format cible) : un meme document n'est converti qu'une fois, quel que
@@ -20,7 +20,7 @@ import httpx
 logger = logging.getLogger("chat.lo")
 
 LO_URL = os.environ.get("CHAT_LO_URL", "http://127.0.0.1:40721")
-LO_KEY_FILE = os.environ.get("CHAT_LO_KEY_FILE", r"F:\libreoffice_service\service.key")
+LO_KEY_FILE = os.environ.get("CHAT_LO_KEY_FILE", "")
 LO_MAX = 200 * 1024 ** 2
 CACHE_TTL = 3 * 24 * 3600
 CACHE_MAX_BYTES = 1024 ** 3

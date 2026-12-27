@@ -4,8 +4,8 @@ agent-01 · 24/12/2026. **Préparée, non inscrite** : attend E01, qui attend B0
 ## Inventaire : trois lecteurs différents
 | Lecteur | Sert à | Bibliothèques |
 |---|---|---|
-| `opencode/service/doc_reader.py` | lecture par l'assistant, documents longs | python-docx, openpyxl, python-pptx, pdfium, pdfplumber |
-| `opencode/service/document_query.py` | recherche et comparaison | les mêmes, code à part |
+| `doc_reader.py` | lecture par l'assistant, documents longs | python-docx, openpyxl, python-pptx, pdfium, pdfplumber |
+| `document_query.py` | recherche et comparaison | les mêmes, code à part |
 | `chat_service/rag_extract.py` | base documentaire | les mêmes, code à part |
 
 Anciens formats (.doc .xls .ppt .odt .rtf…) : convertis par LibreOffice, service local déjà séparé, inchangé.
@@ -47,7 +47,7 @@ Comparaison aux témoins : `corpus.py`, contenu connu, présence ET emplacement.
 - Pas essayé avec le vrai modèle : le texte rendu garde la présentation actuelle, un peu plus long.
 
 ## Mise en ligne (accord requis)
-`construire.py DOSSIER` ; `doc_lecture.py` identique dans F:/video et F:/opencode/service. Relances : ai, chat. Retour arrière : sauvegardes, supprimer `doc_lecture.py`.
+`construire.py DOSSIER` ; `doc_lecture.py` identique dans les deux services qui l'utilisent. Relances : ai, chat. Retour arrière : sauvegardes, supprimer `doc_lecture.py`.
 Rejouer : `essai.sh`, `suites.sh` (15 min), `chat.sh`, `temoins.sh`.
 
 ## Note du 24/12/2026

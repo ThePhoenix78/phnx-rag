@@ -14,7 +14,7 @@ import time
 import httpx
 
 OCR_URL = os.environ.get("CHAT_OCR_URL", "http://127.0.0.1:40711").rstrip("/")
-OCR_KEY_FILE = os.environ.get("CHAT_OCR_KEY_FILE", r"H:\unlimited_ocr\service.key")
+OCR_KEY_FILE = os.environ.get("CHAT_OCR_KEY_FILE", "")
 MAX_BYTES = 50 * 1024 * 1024
 MAX_TEXT = 8 * 1024 * 1024
 MAX_SECONDS = 30 * 60

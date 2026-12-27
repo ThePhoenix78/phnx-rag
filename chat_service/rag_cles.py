@@ -63,16 +63,27 @@ class KeyStore:
             del data[found[0]]
             atomic_write_json(self.path, data)
 
-    def rendre(self, secret):
+    def rendre(self, secret, jour=None):
         """Question refusée faute de place : l'appel du jour n'est pas compté."""
         with self.lock:
             data = self._read()
             row = data.get(key_digest(secret))
-            if row and row.get("count"):
-                row.update(count=row["count"] - 1, total=max(0, row.get("total", 0) - 1))
+            if row and row.get("total", 0) > 0:
+                # Une réponse terminée après minuit ne doit pas libérer une place du lendemain.
+                if jour is None or row.get("day") == jour:
+                    row["count"] = max(0, row.get("count", 0) - 1)
+                row["total"] -= 1
                 atomic_write_json(self.path, data)
 
-    def use(self, secret):
+    def verifier(self, secret, user):
+        """Une clé expirée ou révoquée pendant le calcul ne peut plus recevoir le résultat."""
+        with self.lock:
+            row = self._read().get(key_digest(secret))
+            if (not row or row["user"] != user or
+                    (row.get("expires") and row["expires"] < time.time())):
+                raise HTTPException(401, "Clé d'API expirée ou révoquée.")
+
+    def use(self, secret, avec_jour=False):
         """Valide la clé et compte l'appel du jour. Renvoie le membre."""
         if not secret.startswith(KEY_PREFIX) or len(secret) > 100:
             raise HTTPException(401, "Clé d'API invalide.")
@@ -83,7 +94,7 @@ class KeyStore:
             if not row:
                 raise HTTPException(401, "Clé d'API invalide ou révoquée.")
             if row.get("expires") and row["expires"] < time.time():
-                raise HTTPException(401, "Clé d'API expirée. Créez-en une nouvelle depuis phnx.cc/ia.")
+                raise HTTPException(401, "Clé d'API expirée. Créez-en une nouvelle.")
             today = time.strftime("%Y-%m-%d")
             if row.get("day") != today:
                 row.update(day=today, count=0)
@@ -93,4 +104,4 @@ class KeyStore:
             row["total"] = row.get("total", 0) + 1
             row["last"] = int(time.time())
             atomic_write_json(self.path, data)
-        return row["user"]
+        return (row["user"], today) if avec_jour else row["user"]

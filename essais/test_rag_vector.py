@@ -1,6 +1,6 @@
 """Essais (moteur factice : vecteur = sac de sens). Le vrai moteur : test_moteur_reel (RAG_REEL=1). Vrai chat, stockage temporaire."""
 import os, sqlite3, sys, time
-sys.path.insert(0, "F:/video/chat_service/tests")
+sys.path.insert(0, __import__("os").environ.get("PHNX_TESTS", ""))
 from conftest import *; from test_ai import ai, upload  # noqa
 import numpy as np, pytest
 import rag_base as RB, rag_etat as E, rag_mots as RM, rag_reponse as RP, rag_routes as RT; import ai_knowledge as K, rag_vector as V, chat_service.chat_server as cs
@@ -34,11 +34,25 @@ def b(client, ai, monkeypatch):
     def lignes(u="alice"):
         if not x.idx(u).chemin.exists(): return []
         c = sqlite3.connect(x.idx(u).chemin); r = c.execute("SELECT file FROM v").fetchall(); c.close(); return [a for a, in r]
-    x.lignes = lignes; yield x
+    x.lignes = lignes
+    # Le stockage du chat est commun à la session : consignes et fichiers RAG d'un essai précédent
+    # ne doivent pas changer le suivant. Ne crée jamais le dossier RAG d'un membre qui n'en a pas.
+    def isoler():
+        E.etat().reponses.__init__(); E.etat().textes.rates.clear(); E.etat().textes.bases.clear(); E.etat().textes.fichiers.clear()
+        for u in x.h:
+            if cs.drive_store.auto_folder(u, "rag"):
+                d = x.get(u); d["documents"] = []; d["instructions"] = ""; r = client.put(x.p, headers=x.h[u], json=d); assert r.status_code == 200, r.text
+            else:
+                meta = x.lib._meta(u)
+                if meta.get("instructions") or meta.get("documents"):
+                    from jsonstore import atomic_write_json
+                    atomic_write_json(str(x.lib.path(u)), dict(meta, instructions="", documents=[]))
+            x.idx(u).effacer()
+    x.isoler = isoler; isoler(); yield x
     [x.idx(u).effacer() for u in x.h]
 BAIL = ("Contrat", "La location prend fin par lettre recommandée."); FACT = ("Compta", "Facture FA-1207 payée."); PLAT = ("Cuisine", "Cuire les poireaux.")
 def titres(r): return [s["title"] for s in r["sources"]]
-def test_autres_mots_trouves(b): b.put([BAIL, PLAT]); assert b.ask("rompre mon bail")["sources"] == []; b.prepare(); r = b.ask("rompre mon bail"); assert titres(r) == ["Contrat.md"] and r["search"] == "sens+mots" and set(r["sources"][0]) == {"title", "passage", "section", "lieu", "text"}
+def test_autres_mots_trouves(b): b.put([BAIL, PLAT]); assert b.ask("rompre mon bail")["sources"] == []; b.prepare(); r = b.ask("rompre mon bail"); assert titres(r) == ["Contrat.md"] and r["search"] == "sens+mots" and set(r["sources"][0]) == {"also", "title", "passage", "section", "lieu", "text"}
 def test_reference_ajoutee_sans_rien_retirer(b): b.put([BAIL, FACT, PLAT]); b.prepare(); r = b.ask("rompre mon bail 1207"); assert titres(r) == ["Contrat.md", "Compta.md"]
 def test_quatre_par_le_sens_deux_par_les_mots(b): b.put([("L%d" % i, "location fin mot%d" % i) for i in range(8)] + [("R%d" % i, "REF%d REF" % i) for i in range(4)]); b.prepare(); r = b.ask("rompre bail REF0 REF1 REF2 REF3"); assert len(r["sources"]) == 6 and sum(t[0] == "R" for t in titres(r)) == 2
 def test_hors_sujet_ecarte(b): b.put([BAIL]); b.prepare(); assert b.ask("Quel animal ?")["sources"] == []
@@ -101,4 +115,4 @@ def test_moteur_reel(monkeypatch):
     M = V.Moteur(); M.repos(); a = M.vecteurs(["Le chat dort sur le canapé.", "Un félin domestique se repose.", "La facture reste impayée."]); assert a[0] @ a[1] > a[0] @ a[2]; p = M.p; assert httpx.post(M.url + "/v1/embeddings", json={"input": ["x"]}).status_code == 401
     assert "127.0.0.1" in M.url and str(p.pid) not in subprocess.run(["nvidia-smi", "--query-compute-apps=pid", "--format=csv,noheader"], capture_output=True, text=True).stdout; assert M.vecteurs(["mot " * 500, "漢" * 2000]).shape[0] == 2
     p.kill(); p.wait(); M.vecteurs(["encore"]); assert M.p is not p; monkeypatch.setattr(V, "REPOS", 0); time.sleep(.05); M.repos(); assert M.p is None
-    monkeypatch.setattr(V, "MODELE", "H:/absent.gguf"); M2 = V.Moteur(); t = time.time(); [pytest.raises(OSError, M2.vecteurs, ["x"]) for _ in range(3)]; assert time.time() - t < 20 and M2.p is None
+    monkeypatch.setattr(V, "MODELE", "absent.gguf"); M2 = V.Moteur(); t = time.time(); [pytest.raises(OSError, M2.vecteurs, ["x"]) for _ in range(3)]; assert time.time() - t < 20 and M2.p is None

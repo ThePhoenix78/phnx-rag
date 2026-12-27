@@ -31,7 +31,7 @@ def test_requetes_du_modele_bornees():
     assert P.requetes_lues('Voici : ["a b c", "Q", 5, "d e f", "g h i", "j k l"]', "q") == ["a b c", "d e f", "g h i"] and P.requetes_lues("non", "q") == [] and P.requetes_lues('{"a":1}', "q") == [] and P.requetes_lues('["' + "x" * 400 + '"]', "q") == []
 def test_controle():
     s = [{"title": "Bail 2024", "text": "Loyer de 84 500 francs, hausse 2,5 %."}]; c = lambda r, q="": P.controler(r, s, q)
-    assert c("Le loyer est de 84500 F [1], hausse de 2.5 %.") == {"citees": [1], "inconnues": [], "nombres": []}; assert c("Il est de 85 000 F [1][4].")["nombres"] == ["85 000"] and c("x [4]")["inconnues"] == [4] and c("Pour 12 mois ?", "sur 12 mois")["nombres"] == []; assert c("[1, 3]")["citees"] == [1]
+    assert c("Le loyer est de 84500 F [1], hausse de 2.5 %.") == {"citees": [1], "inconnues": [], "nombres": [], "phrases": []}; assert c("Il est de 85 000 F [1][4].")["nombres"] == ["85 000"] and c("x [4]")["inconnues"] == [4] and c("Pour 12 mois ?", "sur 12 mois")["nombres"] == []; assert c("[1, 3]")["citees"] == [1]
 class Tri:
     url = None; sur = None
     def __init__(s): s.vus = []; s.panne = False

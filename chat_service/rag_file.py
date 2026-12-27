@@ -174,7 +174,7 @@ class Cache:
         """Empreinte de tout ce qui peut changer la réponse : consignes, documents, dates, modèle et réglages."""
         empreinte = hashlib.sha256(json.dumps([base["instructions"], reglages], ensure_ascii=False, default=str).encode())
         for doc in base["documents"]:
-            for valeur in (doc.get("file"), doc.get("title"), doc.get("date"), doc.get("text")):
+            for valeur in (doc.get("file"), doc.get("title"), doc.get("date"), doc.get("modified"), doc.get("text")):
                 octets = str(valeur or "").encode("utf-8", "replace")
                 empreinte.update(b"%d:" % len(octets) + octets)
         return empreinte.hexdigest()
@@ -196,9 +196,12 @@ class Cache:
 
     def version(self, membre, signe):
         """Appelé en arrière-plan après un changement du dossier : les réponses d'avant ne restent pas en mémoire."""
-        if self.signes.get(membre.lower()) != signe or signe is None:
-            self.signes[membre.lower()] = signe
-            self.oublier(membre)
+        with self.verrou:
+            compte = membre.lower()
+            if self.signes.get(compte) != signe or signe is None:
+                self.signes[compte] = signe
+                for cle in [cle for cle in self.reponses if cle[0].lower() == compte]:
+                    self._oter(cle)
 
     def lire(self, membre, base, question):
         """Réponse gardée pour cette question et cette version des documents, ou None."""

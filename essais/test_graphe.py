@@ -142,7 +142,7 @@ def c(b, monkeypatch):
 DOC = [(a[:-3], t) for a, t in ATLAS]
 def test_dans_le_vrai_chat(c):
     c.put(DOC); e = c.get()["graph"]; assert e["active"] and e["done"] == 0 and e["total"] == 4; c.graphe(); e = c.get()["graph"]; assert (e["done"], e["names"], e["links"]) == (4, 4, 3)
-    c.scenario(["logiciel Atlas"], (None, "Atlas [1]"), (True, "ok [2]")); r = c.ask("planning Atlas"); assert "contrat.md" in titres(r) and r["search"].endswith("+liens") and r["links"][0]["de"] == "Atlas" and set(r["sources"][0]) == {"title", "passage", "section", "lieu", "text"}
+    c.scenario(["logiciel Atlas"], (None, "Atlas [1]"), (True, "ok [2]")); r = c.ask("planning Atlas"); assert "contrat.md" in titres(r) and r["search"].endswith("+liens") and r["links"][0]["de"] == "Atlas" and set(r["sources"][0]) == {"also", "title", "passage", "section", "lieu", "text"}
     l = c.c.get(c.p + "/links?name=Nordex", headers=c.h["alice"]).json(); assert l["nom"] == "Nordex" and {(x["de"], x["vers"]) for x in l["liens"]} == {("Nordex", "Primavera"), ("Léa Roy", "Nordex")}
 def test_reponse_complete_aucun_detour(c): c.put(DOC); c.graphe(); v = c.scenario(["Nordex"], (True, "ok [1]")); r = c.ask("planning Atlas"); assert len(v) == 1 and not c.rel and r["queries"] == [] and titres(r) == ["cr.md"]
 def test_recherche_enchainee(c):

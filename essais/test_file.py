@@ -1,4 +1,5 @@
 """File d'attente, priorité, demandes en parallèle, cache des réponses."""
+from rag_b4_fixture import isolated_rag_keys
 import asyncio, json, threading, time
 from test_rag_vector import *  # noqa
 from test_rag_vector import b, titres
@@ -74,7 +75,11 @@ class Compte:
             await asyncio.sleep(attente)
             with v: s.ici -= 1
             return "ok %d [1]" % s.n, s.etat
-        s.etat = True; m.setattr(RP, "answer", rep)
+        async def verifier(*args):
+            return {"verdict": "conforme", "trouve": ""}
+        s.etat = True
+        m.setattr(RP, "answer", rep)
+        m.setattr(RP, "verifier", verifier)
 def test_cache_meme_question(b, monkeypatch):
     x = Compte(monkeypatch); b.put([BAIL]); b.prepare(); a = b.ask("Rompre mon bail ?"); c = b.ask("  rompre  mon BAIL"); assert not a["cached"] and c["cached"] and a["answer"] == c["answer"] and a["sources"] == c["sources"] and x.n == 1
     b.ask("Rompre mon bail 2 ?"); assert x.n == 2; r = b.c.post(b.p + "/ask", headers=b.h["alice"], json={"question": "Rompre mon bail ?", "neuf": True}).json(); assert not r["cached"] and x.n == 3 and b.ask("rompre mon bail")["answer"] == r["answer"]

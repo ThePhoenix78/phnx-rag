@@ -1,6 +1,26 @@
 import { driveContext } from './site-drive-context.js?v=1';
 const el = id => document.getElementById('kb-' + id);
-const request = driveContext.request;
+let responseEpoch = 0;
+async function request(...args) {
+  const epoch = responseEpoch;
+  try {
+    const result = await driveContext.request(...args);
+    if (epoch !== responseEpoch) throw new Error('Session expirée. Reconnectez-vous.');
+    return result;
+  }
+  catch (err) {
+    // Les réponses et les citations mémorisées sont réservées au compte actuel.
+    if (err.status === 401 || err.status === 403) {
+      responseEpoch++;
+      history.length = 0;
+      montree = '';
+      for (const key of ['result', 'history-box']) el(key).hidden = true;
+      for (const key of ['answer', 'sources', 'avis', 'history', 'liens-liste', 'requetes-liste']) el(key).replaceChildren();
+      if (err.status === 401) err.message = 'Session expirée. Reconnectez-vous.';
+    }
+    throw err;
+  }
+}
 let version = '', loaded = false, dirty = false;
 function status(message, retry) {
   const region = el('status');
@@ -105,8 +125,8 @@ function renderAnswer(target, text, cards) {
     const card = m && cards[Number(m[1]) - 1];
     if (!card) { target.append(part); continue; }
     const b = document.createElement('button'); b.type = 'button'; b.className = 'kb-cite'; b.textContent = m[1];
-    b.title = 'Voir la source ' + m[1]; b.setAttribute('aria-label', 'Voir la source ' + m[1]);
-    b.onclick = () => { card.open = true; card.scrollIntoView({block: 'nearest', behavior: 'smooth'}); card.classList.add('kb-flash'); setTimeout(() => card.classList.remove('kb-flash'), 1200); };
+    b.title = relation('Voir la source') + ' ' + m[1]; b.setAttribute('aria-label', relation('Voir la source') + ' ' + m[1]);
+    b.onclick = () => { card.open = true; card.querySelector('summary').focus({preventScroll: true}); card.scrollIntoView({block: 'nearest', behavior: 'instant'}); card.classList.add('kb-flash'); setTimeout(() => card.classList.remove('kb-flash'), 1200); };
     target.append(b);
   }
 }
@@ -115,14 +135,32 @@ function sourceCards(sources) {
     const details = document.createElement('details'), summary = document.createElement('summary'), num = document.createElement('span'), badge = document.createElement('span'), name = document.createElement('span'), p = document.createElement('p');
     details.className = 'kb-src'; num.className = 'kb-src-num'; num.textContent = i + 1;
     const kind = kindOf(s.title); badge.className = 'kb-type kb-type-' + kind.toLowerCase(); badge.textContent = kind;
-    name.textContent = [s.title, s.lieu || 'passage ' + s.passage, s.section].filter(Boolean).join(' · '); p.textContent = s.text;
-    summary.append(num, badge, name); details.append(summary, p);
+    name.textContent = [s.title, s.lieu || relation('passage') + ' ' + s.passage, s.section].filter(Boolean).join(' · '); p.textContent = s.text;
+    summary.append(num, badge, name); details.append(summary);
+    // Le contexte reste distinct du passage qui porte le numéro de citation.
+    if (s.avant || s.apres) {
+      for (const [title, value] of [['Passage précédent', s.avant], ['Extrait cité', s.text], ['Passage suivant', s.apres]]) {
+        if (typeof value !== 'string' || !value.trim()) continue;
+        const label = document.createElement('strong'), body = document.createElement('p');
+        label.className = 'kb-source-label'; label.textContent = relation(title);
+        if (value === s.text) body.className = 'kb-excerpt';
+        body.textContent = value; details.append(label, body);
+      }
+    } else details.append(p);
+    if (Array.isArray(s.also) && s.also.length) {
+      const aussi = document.createElement('p'), t = document.createElement('span'), noms = document.createElement('span');
+      aussi.className = 'kb-also'; t.textContent = relation('Même texte dans :'); noms.setAttribute('data-no-i18n', ''); noms.textContent = ' ' + s.also.join(', ');
+      aussi.append(t, noms); details.append(aussi);
+    }
     return details;
   });
 }
 // Les relations viennent du serveur en français : affichées dans la langue de la page
 const relation = t => (window.phnxPhrases && window.phnxPhrases.tr(t)) || t;
 const history = [];
+const checkLabels = new Map([
+  ['to_check', 'Une relecture automatique signale un point à vérifier dans les passages.'],
+]);
 function showResult(question, res) {
   montree = question;
   el('question').value = question;
@@ -132,6 +170,8 @@ function showResult(question, res) {
   el('mode').hidden = !sens || !/^(mots|partiel)/.test(res.search || '');
   const c = res.check || {}, faux = [...(c.nombres || []), ...(c.inconnues || []).map(n => '[' + n + ']')];
   const avis = [];
+  // Aucun statut ne garantit une réponse exacte : seul un point à vérifier est annoncé.
+  if (checkLabels.has(c.status)) avis.push([checkLabels.get(c.status), '']);
   if (res.enough === false) avis.push(['Vos documents ne suffisent pas pour répondre avec certitude.', '']);
   if (faux.length) avis.push(['À vérifier, absent des passages trouvés :', ' ' + faux.join(', ')]);
   if (res.enough !== false && res.sources.length && c.citees && !c.citees.length) avis.push(['Cette réponse ne cite aucune source : vérifiez-la dans les passages.', '']);

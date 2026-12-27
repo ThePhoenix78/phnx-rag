@@ -141,6 +141,7 @@
   font: var(--fs-sm)/1.5 var(--font-mono, ui-monospace, monospace);
   background: var(--c-surface-2); border: 1px solid var(--c-line); border-radius: 10px; white-space: pre;
 }
+.kb-also { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--c-text-2); }
 .kb-warn { margin: 16px 0 0; padding: 10px 12px; font-size: var(--fs-sm); color: var(--c-text-2); background: var(--c-surface-2); border-radius: 10px; }
 .kb-offscreen { position: fixed; left: -9999px; opacity: 0; }
 @media (min-width: 900px) { .kb-api-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -287,3 +288,12 @@
 .kb-cache { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0; font-size: var(--fs-sm); color: var(--c-text-2); }
 .kb-cache[hidden] { display: none; }
 #kb-page .kb-cache button { min-height: 44px; }
+
+.kb-source-label { display:block; padding:0 12px 4px; font-size:var(--fs-sm); color:var(--c-text); }
+.kb-src > .kb-excerpt { color:var(--c-text); }
+.kb-src > p, .kb-avis, #kb-answer { overflow-wrap:anywhere; }
+.kb-src > summary:focus-visible, .kb-cite:focus-visible { outline:3px solid var(--c-focus); outline-offset:2px; }
+@media (pointer:coarse), (max-width:720px) {
+  #kb-page button.kb-cite { min-width:45px; min-height:45px; height:45px; margin:2px; }
+}
+@media (prefers-reduced-motion:reduce) { .kb-src { transition:none; } }

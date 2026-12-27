@@ -1,4 +1,5 @@
 """Cache de la base documentaire : prêt en arrière-plan, jamais périmé, séparé par membre. Vrai chat, stockage temporaire, moteur factice."""
+from rag_b4_fixture import isolated_rag_keys
 import os, sys, time; sys.path.insert(0, os.path.dirname(__file__))
 from test_rag_vector import *; from test_rag_vector import b as _b, Faux  # noqa
 import rag_extract as X

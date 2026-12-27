@@ -4,7 +4,7 @@
 
 **Verdict : défauts à corriger (1, 2, 3, 4 avant mise en service).**
 Essais (ce dossier) : essai_decoupe.py, essai_decoupe2.py, essai_divers.py, essai_droits.py, essai_controle.py. Sans modèle ni GPU.
-A = clone externe du moteur (chemin masqué) ; B = F:/video/tmp/rag3 (mêmes fichiers moteur, donc mêmes défauts).
+A = clone externe du moteur (chemin masqué) ; B = la copie de travail (mêmes fichiers moteur, donc mêmes défauts).
 
 ## 1. GRAVE : un document peut figer tout le chat (expressions quadratiques)
 rag_plan.py:11 (`_TITRES[0]`) et :12 (`_NUM`).

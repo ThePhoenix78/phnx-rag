@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0, "F:/video/chat_service/tests")
+import sys; sys.path.insert(0, __import__("os").environ.get("PHNX_TESTS", ""))
 from conftest import *
 from test_ai import ai  # noqa: F401
 import ai_knowledge as kb

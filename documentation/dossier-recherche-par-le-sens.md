@@ -40,6 +40,6 @@ Ces trois corrections n'ont pas été relues.
 ## Mise en ligne (accord requis)
 1. `construire.py DOSSIER` (refuse si un passage a changé), sauvegardes `Journal/`, poser les 9 fichiers. F01 `ai_knowledge.py.diff` s'applique par-dessus : vérifié.
 2. Augmenter la version du catalogue EN (`phnx-i18n.js`). Relance : **chat** seulement.
-3. Le modèle doit rester dans `H:/models/bge-m3` ; une version de llama.cpp doit rester installée.
+3. Le modèle doit rester à l'endroit indiqué par le réglage ; une version de llama.cpp doit rester installée.
 Retour arrière : remettre les sauvegardes (pages et catalogues compris), supprimer `rag_vector.py` et `ai_state/rag_vectors`, relancer chat.
 Rejouer : `RAG_REEL=1 bash essai.sh`, `python temoins.py COPIE`, `node ecran.cjs COPIE firefox`, `python mesure/mesure2.py COPIE`.

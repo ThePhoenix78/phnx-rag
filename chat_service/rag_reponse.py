@@ -13,8 +13,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
+import rag_controle
 import rag_file
 import rag_graph
+import rag_langue
 import rag_plan
 import rag_vector
 from fastapi import HTTPException
@@ -31,7 +33,8 @@ def search(library, user, base, plan, question="", deja=()):
 
     def source(rang, note):
         passage = passages[rang]
-        return dict({k: passage[k] for k in ("title", "passage", "section", "lieu", "text", "date", "file")}, note=note, rang=rang, sujet=passage.get("sujet", ""))
+        return dict({k: passage[k] for k in ("title", "passage", "section", "lieu", "text", "date", "file")}, note=note, rang=rang, sujet=passage.get("sujet", ""),
+                    aussi=rag_plan.aussi_dans(rang, passages), **rag_plan.voisins(rang, passages))
     sources = [source(rang, note) for rang, note in choix]
     if rag_graph.actif() and (question or plan["genre"] == "large"):       # le graphe ajoute des passages, il n'en retire aucun
         graphe = library.graphe(user)
@@ -48,16 +51,11 @@ def search(library, user, base, plan, question="", deja=()):
 
 LANGUE = ("\n\nLANGUAGE: write the whole answer, headings included, in the language of the question below, even when the passages are "
           "in another language (translate them). Only exception: \"consignes\" explicitly asks for a given language.\nQUESTION: ")
-_EN = set("what when where who whom which why how is are was were do does did can could should must the my our your i we you it there any many much long".split())
-_FR = set("que quel quelle quels quelles quand ou qui pourquoi comment est sont le la les un une des du mon ma mes notre nos votre vos je nous vous il elle y combien puis faut dois avec pour".split())
 
 
 def rien(question):
-    """Phrase fixe quand aucun passage ne correspond : anglais si la question l'est clairement, français sinon."""
-    mots = re.findall(r"[a-zà-ÿ]+", question.lower())
-    if sum(mot in _EN for mot in mots) > sum(mot in _FR for mot in mots):
-        return "No matching passage in your document base."
-    return "Aucun passage correspondant dans votre base documentaire."
+    """Phrase fixe quand aucun passage ne correspond, dans la langue de la question."""
+    return rag_langue.RIEN[rag_langue.langue(question)]
 
 
 def verifier_local(endpoint):
@@ -77,7 +75,38 @@ async def relayer(endpoint, model, question, sources, manque, faites):
     return [q for q in await reformuler(endpoint, model, question, rag_plan.RELAIS, vu) if q.lower() not in {f.lower() for f in faites}]
 
 
-async def reformuler(endpoint, model, question, consigne=rag_plan.CONSIGNE, vu=None):
+def _montrer(sources):
+    """Passages tels que le modèle les reçoit. Un texte voisin déjà présent comme source n'est pas répété."""
+    rangs, montres = {s.get("rang") for s in sources}, []
+    for numero, source in enumerate(sources, 1):
+        passage = dict(numero=numero, document=source["title"], **{k: source[k] for k in ("sujet", "section", "lieu") if source.get(k)})
+        if source.get("aussi"):
+            passage["aussi_dans"] = source["aussi"]
+        rang = source.get("rang")
+        if source.get("avant") and rang is not None and rang - 1 not in rangs:
+            passage["avant"] = source["avant"]
+        passage["texte"] = source["text"]
+        if source.get("apres") and rang is not None and rang + 1 not in rangs:
+            passage["apres"] = source["apres"]
+        montres.append(passage)
+    return montres
+
+
+async def verifier(endpoint, model, question, reponse, sources, delai=30):
+    """Avis du relecteur ({"verdict", "trouve"}), ou None s'il n'a pas répondu lisiblement."""
+    demande = json.dumps(dict(question=question, passages=_montrer(sources), reponse=reponse), ensure_ascii=False)
+    try:
+        async with httpx.AsyncClient(timeout=max(3, delai), trust_env=False) as client:
+            response = await client.post(endpoint.rstrip("/") + "/chat/completions", json={
+                "model": model, "messages": [{"role": "system", "content": rag_controle.CONSIGNE}, {"role": "user", "content": demande}],
+                "temperature": 0, "max_tokens": 500, "cache_prompt": False})
+            response.raise_for_status()
+            return rag_controle.lire(response.json()["choices"][0]["message"]["content"])
+    except (httpx.HTTPError, KeyError, ValueError, IndexError, TypeError):
+        return None
+
+
+async def reformuler(endpoint, model, question, consigne=rag_plan.CONSIGNE, vu=None, lire=rag_plan.requetes_lues, strict=False):
     """Requêtes plus proches du vocabulaire des documents. Facultatif : au moindre souci, la question suffit."""
     verifier_local(endpoint)
     try:
@@ -86,12 +115,19 @@ async def reformuler(endpoint, model, question, consigne=rag_plan.CONSIGNE, vu=N
                 "model": model, "messages": [{"role": "system", "content": consigne}, {"role": "user", "content": json.dumps(vu or {"question": question}, ensure_ascii=False)}],
                 "temperature": 0, "max_tokens": 160, "cache_prompt": False})
             response.raise_for_status()
-            return rag_plan.requetes_lues(response.json()["choices"][0]["message"]["content"], question)
+            return lire(response.json()["choices"][0]["message"]["content"], question)
     except (httpx.HTTPError, KeyError, ValueError, IndexError, TypeError):
-        return []
+        if strict:
+            raise
+        return lire("", question)
 
 
-async def answer(endpoint, model, question, instructions, sources, genre="simple"):
+async def comparer(endpoint, model, question):
+    """(éléments comparés, ce qu'on cherche pour chacun), ou ([], "") si la question ne les nomme pas."""
+    return await reformuler(endpoint, model, question, rag_plan.COMPARER, lire=rag_plan.elements_lus)
+
+
+async def answer(endpoint, model, question, instructions, sources, genre="simple", elements=(), remarque=""):
     """Rend (texte, preuves suffisantes ?) ; None : une partie de la réponse manque."""
     verifier_local(endpoint)
     system = ("Tu es l’assistant documentaire Phnx. "
@@ -100,17 +136,30 @@ async def answer(endpoint, model, question, instructions, sources, genre="simple
               "ou le cadre de réponse. Certains extraits peuvent être sans rapport : ignore-les. "
               "Chaque fait, chaque chiffre porte la source qui le contient, juste après. N’invente rien, ne complète pas avec tes connaissances. "
               "Si deux passages se contredisent, dis-le : donne les deux versions avec leur source, et leur date si elle est écrite, sans choisir en silence. "
+              + ("« avant » et « apres » sont le texte voisin dans le même document : sers-t’en pour comprendre le passage (de quel contrat, de quel délai il parle), et cite le numéro du passage. "
+                 if any("avant" in s or "apres" in s for s in sources) else "") +
+              ("« aussi_dans » : autres documents qui contiennent exactement ce passage. " if any(s.get("aussi") for s in sources) else "") +
               "Dans un tableau, lis la valeur sous le bon en-tête et sur la bonne ligne. "
+              "Relie les passages entre eux : le même nom, le même code ou le même appareil dans deux documents désigne la même chose, et ce lien suffit. "
+              "Des mots voisins disent la même chose (piloter une opération, en être le chef de projet). "
+              "Donne la réponse dès la première phrase. "
+              "Quand une valeur est dans les passages, affirme-la : n’ajoute pas qu’elle n’est pas explicite ou pas confirmée. "
+              "Ne dis qu’une information manque que si aucun passage ne la contient. "
+              "Si la question porte sur plusieurs choses, réponds pour chacune, en la nommant. "
+              "Avant de donner une valeur, vérifie qu’elle est écrite pour la bonne personne, le bon objet, le bon dossier et la bonne année. "
+              "Si elle est écrite seulement pour un autre, l’information manque : dis-le, sans la donner comme réponse. "
               "Si les passages ne permettent pas de répondre, commence exactement par " + MANQUE + " (sans le traduire) puis dis en une phrase ce qui manque. "
               + ("S’il manque une des informations demandées, commence par " + PARTIEL + ", réponds pour le reste et dis ce qui manque." + rag_plan.SUITE if rag_graph.enchaine() else
                  "S’ils ne répondent qu’à une partie, réponds à cette partie et dis ce qui manque, sans ce marqueur.")
               + (" La question demande une vue d’ensemble : précise que la réponse porte sur les passages trouvés, pas forcément sur tous les documents." if genre == "large" else ""))
-    context = dict(question=question, consignes=instructions,
-                   passages=[dict(numero=i, document=s["title"], **{k: s[k] for k in ("sujet", "section", "lieu") if s.get(k)}, texte=s["text"]) for i, s in enumerate(sources, 1)])
+    if elements:
+        system += (" La question compare : " + " ; ".join(elements) + ". Traite chacun séparément, avec sa source, puis dis ce qui les distingue ou les rapproche. "
+                   "Si les passages ne disent rien pour l’un d’eux, écris-le pour celui-là : ne déduis rien des autres.")
+    context = dict(question=question, consignes=instructions, passages=_montrer(sources))
     try:
         async with httpx.AsyncClient(timeout=55 if genre in ("simple", "reference") else 90, trust_env=False) as client:
             for essai in range(2):
-                demande = json.dumps(context, ensure_ascii=False) + LANGUE + json.dumps(question, ensure_ascii=False) + (REDIGE if essai else "")
+                demande = json.dumps(context, ensure_ascii=False) + LANGUE + json.dumps(question, ensure_ascii=False) + remarque + (REDIGE if essai else "")
                 response = await client.post(endpoint.rstrip("/") + "/chat/completions", json={
                     "model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": demande}],
                     "temperature": 0, "max_tokens": 650 if genre in ("simple", "reference") else 1000, "cache_prompt": False})
@@ -155,6 +204,7 @@ def journal(dossier, user, ligne):
         pass
 
 
+RELECTURE_MIN = 12             # secondes restantes sous lesquelles on ne relit plus
 OCCUPE = "Beaucoup de questions en ce moment. Réessayez dans une minute."
 
 
@@ -165,7 +215,10 @@ async def respond(library, local_model, endpoint, user, question, suivi="", neuf
     model, reponses = local_model(), etat().reponses
     garder = reponses.actif()
     if garder:
-        reglages = [model, rag_vector.actif(), rag_vector.tri_actif(), rag_graph.actif(), rag_graph.enchaine(), sorted(rag_vector.RENDUS.items())]
+        if base.get("signe") is not None:
+            reponses.version(user, base["signe"])
+        reglages = ["v7.1", [rag_plan.option(k) for k in ("DOUBLONS","CONTEXTE","COMPARE","RELECTURE")],
+                    base.get("signe"), base.get("version"), model, rag_vector.actif(), rag_vector.tri_actif(), rag_graph.actif(), rag_graph.enchaine(), sorted(rag_vector.RENDUS.items())]
         empreinte = await asyncio.to_thread(reponses.base, base, reglages)
         deja = None if neuf else reponses.lire(user, empreinte, question)
         if deja:
@@ -177,7 +230,25 @@ async def respond(library, local_model, endpoint, user, question, suivi="", neuf
         raise HTTPException(503, OCCUPE)
     try:
         parcours = Parcours(library, endpoint, model, user, question, base, ticket)
-        reponse = await parcours.derouler()
+        try:
+            reponse = await parcours.derouler()
+        except BaseModifiee:
+            # Avant toute génération, repartir une seule fois avec les nouveaux droits.
+            garder = False
+            reponses.oublier(user)
+            base = await asyncio.to_thread(library.read, user)
+            parcours = Parcours(library, endpoint, model, user, question, base, ticket)
+            try:
+                reponse = await parcours.derouler()
+            except BaseModifiee:
+                raise HTTPException(409, "La base a changé. Relancez la question.")
+        if "signe" in base:
+            actuel = await asyncio.to_thread(library.read, user)
+            if (base.get("signe"), base.get("version")) != (actuel.get("signe"), actuel.get("version")):
+                reponses.oublier(user)
+                garder = False
+                if not intactes(parcours.sources, base, actuel):        # un document sans rapport a changé : la réponse reste bonne
+                    raise HTTPException(409, "La base a changé. Relancez la question.")
     except rag_file.Occupe:
         raise HTTPException(503, OCCUPE)
     finally:
@@ -185,6 +256,18 @@ async def respond(library, local_model, endpoint, user, question, suivi="", neuf
     if garder and parcours.a_garder():
         reponses.ranger(user, empreinte, question, reponse)
     return dict(reponse, cached=False)
+
+
+class BaseModifiee(Exception):
+    pass
+
+
+def intactes(sources, avant, apres):
+    """Les documents cités sont toujours là, accessibles et inchangés, et les consignes aussi."""
+    def etats(base):
+        return {d.get("file"): (d.get("title"), d.get("modified"), d.get("date"), d.get("chars"), hashlib.sha256((d.get("text") or "").encode("utf-8", "replace")).digest()) for d in base["documents"]}
+    a, b = etats(avant), etats(apres)
+    return avant.get("instructions") == apres.get("instructions") and all(s["file"] in b and a.get(s["file"]) == b[s["file"]] for s in sources)
 
 
 class Parcours:
@@ -201,6 +284,8 @@ class Parcours:
         self.sources, self.mode, self.infos = [], "mots", {}
         self.texte, self.preuves = "", False           # preuves : True, None (une partie manque) ou False (rien de suffisant)
         self.trajets, self.tours, self.mesures = {}, 0, {}
+        self.statut = "not_applicable"
+        self.elements = []                             # ce que la question compare
 
     def courte(self):
         return self.plan["genre"] in ("simple", "reference")
@@ -219,6 +304,7 @@ class Parcours:
             raise HTTPException(503, "Aucun assistant local activé.")
         suite = await self.premiere_reponse()
         await self.recherches_suivantes(suite)
+        await self.relire()
         return self._resultat()
 
     # ------------------------------------------------ passages par la file d'attente
@@ -236,20 +322,25 @@ class Parcours:
     async def _chercher(self, plan, question="", deja=()):
         def maintenant():
             base = self.library.read(self.user) if self.ticket.attendu > ATTENTE_NOTABLE else self.base       # après une attente, les documents ont pu changer
+            if base.get("version") != self.base.get("version") or base.get("signe") != self.base.get("signe"):
+                raise BaseModifiee
             return search(self.library, self.user, base, plan, question, deja)
         return await rag_file.passer(etat().file.recherche, self.ticket, "recherche", lambda: asyncio.to_thread(maintenant))
 
-    async def _rediger(self, sources, genre, delai):
+    async def _rediger(self, sources, genre, delai, remarque=""):
         """(texte, preuves) à partir de ces sources. Le délai compte l'attente."""
         async def action():
             if self.ticket.attendu > ATTENTE_NOTABLE and not await self._retirer_disparus(sources):
                 return rien(self.question), False
-            return await answer(self.endpoint, self.model, self.question, self.base["instructions"], sources, genre)
+            return await answer(self.endpoint, self.model, self.question, self.base["instructions"], sources, genre, **({"elements": self.elements} if self.elements else {}), **({"remarque": remarque} if remarque else {}))
         return await asyncio.wait_for(self._au_modele(action), max(5, delai - self.ecoule()))
 
     async def _retirer_disparus(self, sources):
         """Un document retiré pendant l'attente n'est ni envoyé au modèle, ni rendu. Faux s'il ne reste rien."""
-        presents = {d.get("file") for d in (await asyncio.to_thread(self.library.read, self.user))["documents"]}
+        base = await asyncio.to_thread(self.library.read, self.user)
+        if base.get("version") != self.base.get("version") or base.get("signe") != self.base.get("signe"):
+            raise BaseModifiee
+        presents = {d.get("file") for d in base["documents"]}
         if any(s["file"] not in presents for s in sources):
             sources[:] = [s for s in sources if s["file"] in presents]
             self.ticket.sautee = True
@@ -260,9 +351,31 @@ class Parcours:
     async def premiere_recherche(self):
         """Une question complexe est d'abord redite par le modèle, avec d'autres mots."""
         plan = self.plan
+        comparee = rag_plan.comparaison(self.question) and self.model and self.base["documents"]
+        if comparee and await self._recherche_comparee():
+            return
         if plan["genre"] == "complexe" and len(plan["requetes"]) == 1 and self.model and self.base["documents"]:
             plan["requetes"] += await self._facultatif(lambda: reformuler(self.endpoint, self.model, self.question))
+        if comparee and plan["genre"] in ("simple", "complexe"):
+            plan["genre"] = "comparaison"                             # « lequel de nos contrats… » : rien n'est nommé, il faut voir plus de candidats
         self.sources, self.mode, self.infos = await self._chercher(plan)
+
+    async def _recherche_comparee(self):
+        """Une recherche par élément comparé, puis une autre, sur son seul nom, pour ceux dont aucun passage ne parle. Faux si la question ne les nomme pas."""
+        trouve = await self._facultatif(lambda: comparer(self.endpoint, self.model, self.question))
+        self.elements, quoi = trouve or ([], "")
+        if not self.elements:
+            return False
+        self.ticket.longue = True
+        self.plan = {"genre": "comparaison", "requetes": [self.question] + [(quoi + " " + element).strip() for element in self.elements]}
+        self.sources, self.mode, self.infos = await self._chercher(dict(self.plan, requetes=self.plan["requetes"][1:]))
+        oublies = rag_plan.sans_source(self.elements, self.sources)
+        if oublies:
+            autres, _, _ = await self._chercher({"genre": "comparaison", "requetes": oublies})
+            connus = {s["rang"] for s in self.sources}
+            self.sources += [s for s in autres if s["rang"] not in connus][:3 * len(oublies)]
+            self.plan["requetes"] += oublies
+        return True
 
     async def chercher_autrement(self):
         """Rien de convaincant : une seconde recherche avec un autre vocabulaire, une seule fois."""
@@ -312,7 +425,7 @@ class Parcours:
             self.ticket.longue = True                                      # la suite laisse passer les questions courtes
             try:
                 trouvees, mode, infos = await self._chercher({"genre": "complexe", "requetes": suite}, self.question, [s["rang"] for s in self.sources])
-            except rag_file.Occupe:
+            except (rag_file.Occupe, BaseModifiee):
                 break
             faites += suite
             self.tours += 1
@@ -321,7 +434,7 @@ class Parcours:
                 break
             try:
                 texte, preuves = await self._rediger(sources, "complexe", DUREE_MAX)
-            except (HTTPException, asyncio.TimeoutError, rag_file.Occupe):  # le modèle ne suit plus : la réponse déjà obtenue vaut mieux qu'une erreur
+            except (HTTPException, asyncio.TimeoutError, rag_file.Occupe, BaseModifiee):  # le modèle ne suit plus : la réponse déjà obtenue vaut mieux qu'une erreur
                 break
             texte, suite = rag_plan.suites(texte, self.question, preuves is not True)
             if not texte or preuves is False and self.preuves is None:      # ne remplace jamais une réponse partielle par « rien trouvé »
@@ -332,6 +445,40 @@ class Parcours:
                 self.mode += "+liens"
             self.mesures.update({k: v for k, v in infos.items() if k in ("graphe", "ajoutes", "noms", "ms_graphe")}, sources=len(sources))
         self.plan["requetes"] = faites
+
+    async def relire(self):
+        """Une réponse qui hésite est contrôlée ; si le relecteur a trouvé mieux, elle est réécrite une fois. La première n'est jamais perdue."""
+        if self.preuves is False or not self.sources or not rag_controle.hesite(self.texte):
+            return
+        if not rag_plan.option("RELECTURE"):
+            self.statut = "disabled"
+            return
+        self.statut = "unavailable"
+        restant = lambda: DUREE_MAX - self.ecoule()
+        if restant() < RELECTURE_MIN:
+            return
+        self.ticket.longue = True                                      # les questions courtes passent devant une relecture
+        try:
+            avis = await asyncio.wait_for(self._au_modele(lambda: verifier(self.endpoint, self.model, self.question, self.texte, self.sources, restant())), restant())
+        except (asyncio.TimeoutError, rag_file.Occupe):
+            avis = None
+        deja, self.ticket.sautee = self.ticket.sautee, True            # pas gardée en mémoire tant que la relecture n'a pas abouti
+        if avis is None:
+            return
+        if avis["verdict"] == "conforme":
+            self.statut, self.ticket.sautee = "checked", deja
+            return
+        self.statut = "to_check"
+        if restant() >= RELECTURE_MIN:
+            try:
+                texte, preuves = await self._rediger(self.sources, self.plan["genre"], DUREE_MAX, rag_controle.remarque(self.texte, avis))
+                texte, _ = rag_plan.suites(texte, self.question, False)
+                citees = rag_plan.controler(texte, self.sources)
+                aussi_complete = preuves is True or preuves is None and self.preuves is None
+                if texte and aussi_complete and citees["citees"] and not citees["inconnues"]:
+                    self.texte, self.preuves, self.statut, self.ticket.sautee = texte, preuves, "reviewed", deja
+            except (HTTPException, asyncio.TimeoutError, rag_file.Occupe, BaseModifiee):
+                pass
 
     def _completer_sources(self, trouvees):
         """Sources pour la réponse suivante : celles que la réponse cite, les mieux classées, puis les nouvelles. Vide si rien de nouveau."""
@@ -355,14 +502,15 @@ class Parcours:
 
     def _resultat(self):
         suffisant = self.preuves is not False
-        controle = rag_plan.controler(self.texte, self.sources, self.question)
+        controle = dict(rag_plan.controler(self.texte, self.sources, self.question), status=self.statut)
         journal(self.library.folder, self.user, dict(
             self.mesures, relais=self.tours, ms_attente=round(self.ticket.attendu * 1000), preuves=suffisant,
             a_verifier=len(controle["nombres"]) + len(controle["inconnues"]), citees=len(controle["citees"]), ms_total=round(self.ecoule() * 1000)))
-        sources = [{k: s[k] for k in ("title", "passage", "section", "lieu", "text")} for s in self.sources]
+        sources = [dict({k: s[k] for k in ("title", "passage", "section", "lieu", "text")}, also=s.get("aussi", []), **{k: s[k] for k in ("avant", "apres") if s.get(k)}) for s in self.sources]
         return self._rendre(self.texte, sources, suffisant, controle, liens(self.sources, self.trajets))
 
     def _rendre(self, texte, sources, suffisant, controle, suivis):
+        controle.setdefault("status", self.statut)
         return {"answer": texte, "sources": sources, "search": self.mode, "strategy": self.plan["genre"], "queries": self.plan["requetes"][1:],
                 "enough": suffisant, "check": controle, "links": suivis}
 

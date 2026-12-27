@@ -60,21 +60,41 @@ def public_router(library, keys, local_model, endpoint):
             raise HTTPException(429, "Trop de questions, patientez quelques secondes.")
         question = field((await payload(request, 16_384)).get("question"), 2000)
         try:
-            user = await asyncio.to_thread(keys.use, secret)
+            reservation = asyncio.create_task(asyncio.to_thread(keys.use, secret, True))
+            try:
+                user, jour = await asyncio.shield(reservation)
+            except asyncio.CancelledError:
+                # Le travail disque déjà démarré se termine même si le client part.
+                try:
+                    _, jour = await reservation
+                except HTTPException:
+                    pass
+                else:
+                    await asyncio.to_thread(keys.rendre, secret, jour)
+                raise
         except HTTPException as e:
             if e.status_code == 401 and not failures.allow("bad:" + ip_of(request)):
                 raise HTTPException(429, "Trop de clés refusées depuis cette adresse. Réessayez plus tard.")
             raise
-        await asyncio.to_thread(_quota, user)
-        try:                                                           # attend son tour, avec les questions des membres
+        facturer = False
+        try:
+            await asyncio.to_thread(_quota, user)
             out = await respond(library, local_model, endpoint, user, question, api=True)
-        except HTTPException as e:
-            if e.status_code == 503:
-                await asyncio.to_thread(keys.rendre, secret)
-            raise
-        if not out["cached"]:
-            await asyncio.to_thread(_compter, user)
-        return out
+            await asyncio.to_thread(keys.verifier, secret, user)
+            if not out["cached"]:
+                # Une fois lancé, le débit du compte et celui de la clé restent solidaires.
+                debit = asyncio.create_task(asyncio.to_thread(_compter, user))
+                try:
+                    await asyncio.shield(debit)
+                except asyncio.CancelledError:
+                    await debit
+                    facturer = True
+                    raise
+                facturer = True
+            return out
+        finally:
+            if not facturer:
+                await asyncio.shield(asyncio.to_thread(keys.rendre, secret, jour))
 
     return routes
 

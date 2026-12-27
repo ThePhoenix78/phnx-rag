@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import secrets
 import socket
 import sqlite3
@@ -29,12 +30,12 @@ import rag_plan
 from rag_etat import etat as etat_partage
 
 log = logging.getLogger("rag_vector")
-MODELE = os.environ.get("CHAT_RAG_MODEL", r"H:\models\bge-m3\bge-m3-q8_0.gguf")
+ICI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MODELE = os.environ.get("CHAT_RAG_MODEL") or os.path.join(ICI, "modeles", "bge-m3-q8_0.gguf")
 LLAMA = os.environ.get("CHAT_RAG_LLAMA", "")
-LLAMA_ETAT = r"H:\llamacpp\updater\state.json"
-TRI = os.environ.get("CHAT_RAG_TRI", r"H:\models\bge-reranker\bge-reranker-v2-m3-Q8_0.gguf")
+TRI = os.environ.get("CHAT_RAG_TRI") or os.path.join(ICI, "modeles", "bge-reranker-v2-m3-Q8_0.gguf")
 CARTE = os.environ.get("CHAT_RAG_CARTE", "auto")          # second tri : auto, processeur, ou identifiant d'une carte
-VERROU_GPU = os.environ.get("CHAT_RAG_VERROU_GPU", r"F:\opencode\gpu_bench.lock")
+VERROU_GPU = os.environ.get("CHAT_RAG_VERROU_GPU", "")
 CARTE_LIBRE = 2000                     # Mio libres demandés (le second tri en prend environ 550)
 VERSION = "bge-m3-q8:cls:structure:3"      # change si le modèle ou le découpage change : tout est recalculé
 DIM = 1024
@@ -43,7 +44,7 @@ REPOS = 300
 MINI = 0.40                            # en dessous, le passage n'a rien à voir
 PAR_SENS, PAR_MOTS = 4, 2             # sans second tri
 CANDIDATS = {"carte": 12, "processeur": 8}       # passages relus par le second tri ; au-delà de 12 : plus lent, pas meilleur (mesuré)
-RENDUS = {"simple": 6, "reference": 6, "complexe": 8, "large": 12}
+RENDUS = {"simple": 6, "reference": 6, "complexe": 8, "large": 12, "comparaison": 12}
 _r = re.fullmatch(r"(\d{1,2}),(\d{1,2}),(\d{1,2})", os.environ.get("CHAT_RAG_SOURCES", "").replace(" ", ""))
 if _r and all(1 <= int(x) <= 30 for x in _r.groups()):           # facultatif : passages donnés au modèle, « simple,complexe,liste »
     RENDUS.update(zip(("simple", "complexe", "large"), map(int, _r.groups())), reference=int(_r[1]))
@@ -60,21 +61,14 @@ def actif():
 
 
 def _exe():
-    """Programme llama-server : réglage, sinon version validée, sinon la plus récente."""
+    """Programme llama-server : réglage, sinon dossier llama.cpp à côté du programme, sinon PATH."""
     if LLAMA:
         return LLAMA
-    try:
-        with open(LLAMA_ETAT, encoding="utf-8") as f:
-            p = json.load(f).get("last_good_executable") or ""
-        if os.path.isfile(p):
-            return p
-    except (OSError, ValueError, AttributeError):
-        pass
-    c = sorted((p for p in glob.glob(r"H:\llamacpp\b*\llama-server.exe") if re.search(r"\\b\d+\\", p)),
-               key=lambda p: int(re.search(r"\\b(\d+)\\", p).group(1)))
-    if not c:
+    c = sorted(p for p in glob.glob(os.path.join(ICI, "llama.cpp", "**", "llama-server*"), recursive=True) if p.endswith(("llama-server", "llama-server.exe")))
+    exe = c[-1] if c else shutil.which("llama-server")
+    if not exe:
         raise OSError("llama-server introuvable")
-    return c[-1]
+    return exe
 
 
 def tri_actif():
@@ -553,15 +547,17 @@ def chercher(index, passages, plan, par_mots, relire):
     infos["ms_sens"] = round((time.monotonic() - debut) * 1000)
     if mode == "partiel":                          # vecteurs incomplets : les mots comptent autant
         par_mots = [[(i, True) for i, _ in mots[:4]] + mots[4:] for mots in par_mots]
+    par_sens = [rag_plan.uniques(sens, passages) for sens in par_sens]                # un texte présent dans plusieurs documents ne prend qu'une place
+    par_mots = [[x for x in mots if x[0] in gardes] for mots in par_mots for gardes in [set(rag_plan.uniques([i for i, _ in mots], passages))]]
     if tri_actif() and passages and any(par_sens + par_mots):
         debut = time.monotonic()
         try:
             notes = _second_tri(passages, requetes, par_sens, par_mots, genre, debut + DUREE_TRI)
             infos.update(ms_tri=round((time.monotonic() - debut) * 1000), relus=sum(map(len, notes)))
-            return _choisir(notes, genre), mode + "+tri", infos
+            return _choisir(notes, genre, passages), mode + "+tri", infos
         except Exception as e:
             log.warning("second tri indisponible (%s)", type(e).__name__)
-    return [(i, None) for i in _sans_tri(par_sens, par_mots, genre)], mode, infos
+    return [(i, None) for i in rag_plan.uniques(_sans_tri(par_sens, par_mots, genre), passages)], mode, infos
 
 
 def _par_le_sens(index, passages, requetes, relire):
@@ -595,7 +591,7 @@ def _second_tri(passages, requetes, par_sens, par_mots, genre, limite):
     part = max(5, tri.budget() // len(requetes)) if genre != "large" else tri.budget() * 3 // 2
     notes = []
     for requete, sens, mots in zip(requetes, par_sens, par_mots):
-        a_relire = list(dict.fromkeys(sens[:part * 2 // 3] + [i for i, _ in mots]))[:part]      # deux tiers par le sens, le reste par les mots
+        a_relire = rag_plan.uniques(dict.fromkeys(sens[:part * 2 // 3] + [i for i, _ in mots]), passages)[:part]      # deux tiers par le sens, le reste par les mots
         reste = limite - time.monotonic()
         if a_relire and reste < 1:
             raise TimeoutError
@@ -603,7 +599,7 @@ def _second_tri(passages, requetes, par_sens, par_mots, genre, limite):
     return notes
 
 
-def _choisir(notes, genre):
+def _choisir(notes, genre, passages):
     """Meilleurs passages de chaque requête, à tour de rôle, sans ceux qui sont très loin derrière le meilleur de leur requête."""
     listes, sommet = [], max((note for par_passage in notes for note in par_passage.values()), default=0)
     for par_passage in notes:
@@ -612,7 +608,7 @@ def _choisir(notes, genre):
     choisis = {}
     for rang in range(max(map(len, listes), default=0)):
         for classes in listes:
-            if rang < len(classes) and len(choisis) < RENDUS[genre] and classes[rang][0] not in choisis:
+            if rang < len(classes) and len(choisis) < RENDUS[genre] and rag_plan.uniques([classes[rang][0]], passages, choisis) and classes[rang][0] not in choisis:
                 indice, note = classes[rang]
                 choisis[indice] = note
     return list(choisis.items())

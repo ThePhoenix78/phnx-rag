@@ -27,4 +27,4 @@ Sans second tri : `PHNX_RAG_TRI=0`. Complet : remettre les `Journal/**/*.bak_202
 - 12 passages au plus : une liste ou un résumé ne couvre pas tous les documents.
 - « À vérifier » signale aussi un nombre calculé par le modèle.
 - Question faible ou complexe : 20 à 25 s. Après un redémarrage du chat, les vieux `.doc` sont reconvertis (environ 8 minutes pour 166 documents, déjà le cas avant).
-- Ne pas supprimer `H:/models/bge-reranker`.
+- Ne pas supprimer le modèle bge-reranker.

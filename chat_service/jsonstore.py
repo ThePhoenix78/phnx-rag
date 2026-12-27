@@ -21,8 +21,8 @@ logger = logging.getLogger("ChatJsonStore")
 # --------------------------------------------------------------------------- #
 # Chiffrement au repos (AES-256-GCM) des fichiers de messages
 # --------------------------------------------------------------------------- #
-# La cle est rangee hors du disque des donnees (par defaut dans le profil Windows, sur C:) :
-# une copie ou un vol du disque F:\chat_data seul ne permet pas de lire les messages.
+# La cle est rangee hors du disque des donnees (par defaut dans le profil de l'utilisateur) :
+# une copie ou un vol du dossier des donnees seul ne permet pas de lire les messages.
 ENCRYPTED_MAGIC = b"CHATENC1"
 _AAD = b"chat-application/json/v1"
 
