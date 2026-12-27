@@ -6,12 +6,13 @@
   python rag.py liens      --dossier DOCS "nom"     tout ce qui est relié à un nom, avec le document qui l'écrit
   python rag.py chercher   --dossier DOCS "question"   passages trouvés (aucun modèle de discussion nécessaire)
   python rag.py demander   --dossier DOCS "question"   réponse rédigée, avec ses sources
+  python rag.py discuter   --dossier DOCS [--mode auto|documents|discussion]   conversation : bavardage et questions sur les documents
   python rag.py serveur    --dossier DOCS [--port 8765]  API HTTP locale + préparation automatique
   python rag.py compte     --dossier DOCS ajouter NOM --acces "RH,Contrats" [--ecrire]   compte limité à des sous-dossiers
   python rag.py compte     --dossier DOCS liste | retirer NOM
   python rag.py evaluer    --dossier DOCS --questions q.json [--reponses]   mesure la recherche sur vos propres questions
 
-OCR, recherche par le sens, second tri et recherches enchaînées sont facultatifs : sans leur modèle, ou avec --sans-ocr, --sans-vecteurs, --sans-tri, --sans-enchainement, le reste marche.
+OCR, recherche par le sens, second tri et recherches enchaînées sont facultatifs : sans leur modèle, ou avec --no-ocr, --no-vecteurs, --no-tri, --no-enchainement, le reste marche.
 Le graphe de liens est coupé par défaut : ajoutez --liens à chaque commande, ou RAG_LIENS=1.
 
 Réglages (variables d'environnement) : RAG_MODELE, RAG_LLAMA, RAG_TRI, RAG_TRI_CARTE, RAG_OCR_MODELE, RAG_OCR_MMPROJ, RAG_OCR_LLAMA, RAG_OCR_CARTE, RAG_LLM_URL,
@@ -30,6 +31,11 @@ from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
 sys.path[:0] = [str(ICI), str(ICI / "chat_service")]
+
+
+# améliorations de la version 7 : allumées par défaut, chacune s'éteint (--no-relecture, ou PHNX_RAG_RELECTURE=0)
+OPTIONS = {"relecture": ("RELECTURE", "ne relit pas les réponses hésitantes"),
+           "comparaisons": ("COMPARE", "ne cherche pas séparément chaque élément comparé")}
 
 
 def reglages():
@@ -118,7 +124,7 @@ def ouvrir(dossier, ocr=True, vecteurs=True, lire_scans=True, tri=True, liens=Fa
     externe = bool(os.environ.get("CHAT_OCR_URL"))                          # service OCR de Phnx déjà installé ailleurs
     if not externe:
         O.reglage["dire"] = lambda t: print("  " + t, file=sys.stderr, flush=True); R._ocr = O.ocr
-    pourquoi = ("OCR désactivé (--sans-ocr)" if not ocr else "OCR non installé (python rag.py verifier)" if not externe and not O.disponible()
+    pourquoi = ("OCR désactivé (--no-ocr)" if not ocr else "OCR non installé (python rag.py verifier)" if not externe and not O.disponible()
                 else "pas encore lue(s) : python rag.py preparer" if not lire_scans else "")
     if pourquoi:
         R.queue = lambda *a, **k: {"state": "error", "error": pourquoi}
@@ -179,18 +185,92 @@ def llm():
     return os.environ.get("RAG_LLM_URL") or "http://127.0.0.1:8080/v1"
 
 
-def serveur(K, V, store, lib, port):
+def page(app):
+    """La page de discussion. Elle ne contient aucune donnée : tout passe par l'API, avec le jeton."""
+    from fastapi.responses import FileResponse
+    E = {"Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+         "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-cache"}
+    for adresse, nom, genre in (("/", "discussion.html", "text/html"), ("/page/discussion.js", "discussion.js", "text/javascript"), ("/page/discussion.css", "discussion.css", "text/css")):
+        app.add_api_route(adresse, lambda nom=nom, genre=genre: FileResponse(ICI / "page" / nom, media_type=genre, headers=E), methods=["GET"], response_model=None)
+
+
+MODES = {"auto": "auto", "documents": "documents", "rag": "documents", "discussion": "discussion"}
+NOMS = {"auto": "discussion + documents", "documents": "documents seulement", "discussion": "discussion seulement"}
+
+
+def discuter(lib, mode):
+    """Conversation dans le terminal. Rien n'est écrit sur le disque."""
+    import discussion
+    from fastapi import HTTPException
+    fil, propre = [], lambda t: re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", "", t)          # un document ne doit pas pouvoir piloter le terminal
+    print("Changer de mode : /auto (discussion + documents)   /rag (documents seulement)   /discussion (sans documents)\n/neuf recommence, /fin quitte.")
+    while True:
+        try:
+            dit = input("\nVous (%s) > " % NOMS[mode]).strip()
+        except (EOFError, KeyboardInterrupt):
+            print(); return 0
+        if dit in ("/fin", "/quit", "/exit"):
+            return 0
+        if dit == "/neuf":
+            fil = []; print("Nouvelle conversation."); continue
+        if dit[:1] == "/":
+            voulu = MODES.get(dit[1:].lower())
+            if voulu:
+                mode = voulu; print("Mode : " + NOMS[mode])
+            else:
+                print("Commande inconnue. /auto, /rag, /discussion, /neuf ou /fin.")
+            continue
+        if not dit:
+            continue
+        if len(dit) > 2000:
+            print("Message trop long : 2 000 caractères au plus."); continue
+        try:
+            r = asyncio.run(discussion.Discussion(lib, modele, llm(), "local", dit, fil, mode).repondre())
+        except HTTPException as e:
+            print("Réponse impossible : %s\nAdresse du modèle : %s (RAG_LLM_URL)" % (e.detail, llm())); continue
+        except KeyboardInterrupt:
+            print("\nRéponse abandonnée."); continue
+        fil = r["fil"]
+        print("\n(%s)" % ("discussion, sans recherche" if r["origin"] == "discussion" else "d'après vos documents" if r["enough"] else "vos documents ne suffisent pas"))
+        if r["question"] not in ("", dit):
+            print(propre("Question cherchée : " + r["question"]))
+        print(propre(r["answer"])); c = r["check"]
+        if c and (c["nombres"] or c["inconnues"]):
+            print("\nÀ vérifier, absent des passages : " + ", ".join(c["nombres"] + ["[%d]" % i for i in c["inconnues"]]))
+        if r["complement"]:
+            print(propre("\n%s\n%s" % (r["notice"], r["complement"])))
+        if r["sources"]:
+            print("\nSources :"); [print(propre("  [%d] %s" % (i, ou(s)))) for i, s in enumerate(r["sources"], 1)]
+
+
+def origin_refusee(origine, permis):
+    return origine is not None and origine.lower() not in {"http://" + h for h in permis}
+
+
+def serveur(K, V, store, lib, port, sessions=None):
     import uvicorn
     from fastapi import FastAPI, Header, HTTPException, Request
+    from fastapi.responses import JSONResponse
+    auto = sessions is None
+    if auto:                                                           # sans précision : libre, sauf si un jeton ou des comptes ont été créés pour protéger les documents
+        sessions = bool(os.environ.get("RAG_JETON") or store.droits.f.exists())       # même illisible : un fichier de comptes signifie qu'on voulait protéger
+        if sessions:
+            print("Un jeton ou des comptes existent : accès par jeton. --no-sessions pour l'ouvrir à toute personne utilisant cette machine.", file=sys.stderr)
+    elif not sessions and store.droits.f.exists():
+        print("Attention : --no-sessions donne accès à tous les documents, y compris ceux réservés à certains comptes.", file=sys.stderr)
     jeton = os.environ.get("RAG_JETON") or secrets.token_urlsafe(24)
     if len(jeton) < 16:
         raise SystemExit("RAG_JETON : 16 caractères au moins.")
-    if not os.environ.get("RAG_JETON"):
+    if sessions and not os.environ.get("RAG_JETON"):
         print("Jeton de cette session : " + jeton, file=sys.stderr)
 
     refus = K.RateLimiter(rate=0.5, burst=20)
 
     def membre(request: Request, authorization: str = Header("")):
+        if not sessions and not authorization:
+            if auto and store.droits.f.exists():                          # un compte vient d'être créé : l'accès libre s'arrête aussitôt
+                raise HTTPException(401, "Des comptes existent maintenant : donnez votre jeton, ou relancez le serveur avec --sessions.")
+            return {"username": "local"}
         donne = authorization[7:].strip()[:200] if authorization.lower().startswith("bearer ") else ""
         user = "local" if secrets.compare_digest(donne.encode(), jeton.encode()) else store.droits.compte(donne) if donne else None
         if user is None:
@@ -199,22 +279,45 @@ def serveur(K, V, store, lib, port):
             raise HTTPException(403, "Ce compte peut lire les documents, pas les modifier.")
         return {"username": user}
     app = FastAPI(title="RAG", docs_url=None, redoc_url=None, openapi_url=None); debit = K.RateLimiter(rate=1, burst=20)
+    permis = {h + p for h in ("127.0.0.1", "localhost") for p in ([":%d" % port] + ([""] if port == 80 else []))}
+
+    @app.middleware("http")
+    async def meme_machine(request, suite):
+        """Sans jeton, un site ouvert dans le navigateur de cette machine ne doit pas pouvoir lire ni modifier les documents."""
+        origine = request.headers.get("origin")
+        if not sessions and (request.headers.get("host", "").lower() not in permis or origin_refusee(origine, permis) or request.headers.get("sec-fetch-site") in ("cross-site", "same-site") and request.method != "GET"):
+            return JSONResponse({"detail": "Demande venue d'une autre page : refusée."}, 403)
+        return await suite(request)
+
+    @app.get("/acces")
+    def acces():
+        return {"sessions": sessions or auto and store.droits.f.exists()}
 
     def frein(user):
         if not debit.allow(user["username"]):
             raise HTTPException(429, "Trop de demandes, patientez un instant.")
 
     class Cles(K.KeyStore):
-        def use(self, secret):
-            user = super().use(secret)
+        def use(self, secret, avec_jour=False):
+            lu = super().use(secret, avec_jour); self._present(lu[0] if avec_jour else lu)
+            return lu
+
+        def verifier(self, secret, user):
+            super().verifier(secret, user); self._present(user)
+
+        def _present(self, user):
             if user != "local" and user not in store.droits.lire():
                 raise HTTPException(401, "Clé d'API invalide ou révoquée.")            # compte retiré : ses clés aussi
-            return user
     cles = Cles(lib.folder, lib.lock)
     app.include_router(K.router(membre, lib, frein, modele, llm(), store, cles))
+    import discussion
+    app.include_router(discussion.routes(membre, lib, frein, modele, llm()))
+    page(app)
     app.include_router(K.public_router(lib, cles, modele, llm()), prefix="/rag")
+    if not sessions:
+        print("Accès libre sur cette machine, sans jeton. --sessions pour demander un jeton (c'était le cas avant la version 7).", file=sys.stderr)
     store.surveiller(); store._signale()
-    print("http://127.0.0.1:%d/knowledge  (cette machine seulement)" % port, file=sys.stderr)
+    print("Discussion : http://127.0.0.1:%d/   API : /knowledge, /discussion  (cette machine seulement)" % port, file=sys.stderr)
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
 
 
@@ -274,11 +377,12 @@ def evaluer(K, lib, base, fichier, reponses):
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("action", choices=["verifier", "preparer", "chercher", "demander", "liens", "serveur", "compte", "evaluer"]); a.add_argument("question", nargs="?"); a.add_argument("nom", nargs="?")
-    a.add_argument("--acces"); a.add_argument("--ecrire", action="store_true"); a.add_argument("--questions"); a.add_argument("--reponses", action="store_true"); a.add_argument("--sans-tri", action="store_true")
-    a.add_argument("--dossier"); a.add_argument("--port", type=int, default=8765)
-    a.add_argument("--sans-ocr", action="store_true"); a.add_argument("--sans-vecteurs", action="store_true"); a.add_argument("--liens", action="store_true"); a.add_argument("--sans-liens", action="store_true"); a.add_argument("--sans-enchainement", action="store_true"); a.add_argument("--sans-cache", action="store_true"); a.add_argument("--paralleles", type=int, default=0, choices=range(0, 9), metavar="N"); x = a.parse_intermixed_args()
-    for f in (sys.stdout, sys.stderr):
+    a.add_argument("action", choices=["verifier", "preparer", "chercher", "demander", "discuter", "liens", "serveur", "compte", "evaluer"]); a.add_argument("question", nargs="?"); a.add_argument("nom", nargs="?")
+    a.add_argument("--acces"); a.add_argument("--ecrire", action="store_true"); a.add_argument("--questions"); a.add_argument("--reponses", action="store_true"); a.add_argument("--no-tri", "--sans-tri", dest="sans_tri", action="store_true")
+    a.add_argument("--mode", choices=tuple(MODES), default="auto", help="discuter : auto = discussion + documents, rag (ou documents) = documents seulement, discussion = sans documents"); a.add_argument("--dossier"); a.add_argument("--port", type=int, default=8765); a.add_argument("--voisins", action="store_true", help="montre aussi au modèle le texte avant et après chaque passage (éteint : aucun gain mesuré)")
+    g = a.add_mutually_exclusive_group(); g.add_argument("--no-sessions", dest="sessions", action="store_false", default=None, help="serveur sans jeton (par défaut)"); g.add_argument("--sessions", dest="sessions", action="store_true", help="serveur protégé par jeton, un par utilisateur")
+    a.add_argument("--no-ocr", "--sans-ocr", dest="sans_ocr", action="store_true"); a.add_argument("--no-vecteurs", "--sans-vecteurs", dest="sans_vecteurs", action="store_true"); a.add_argument("--liens", action="store_true"); a.add_argument("--no-liens", "--sans-liens", dest="sans_liens", action="store_true"); a.add_argument("--no-enchainement", "--sans-enchainement", dest="sans_enchainement", action="store_true"); a.add_argument("--no-cache", "--sans-cache", dest="sans_cache", action="store_true"); [a.add_argument("--no-" + o, dest="sans_" + o, action="store_true", help=h) for o, (_, h) in OPTIONS.items()]; a.add_argument("--paralleles", type=int, default=0, choices=range(0, 9), metavar="N"); x = a.parse_intermixed_args()
+    for f in (sys.stdin, sys.stdout, sys.stderr):
         f.reconfigure(encoding="utf-8", errors="replace")
     if x.action == "verifier":
         return verifier()
@@ -286,12 +390,17 @@ def main():
         a.error("--dossier est requis, et une question pour chercher ou demander, un nom pour liens, ou --questions pour evaluer")
     if x.action == "compte":
         return compte(x, x.dossier)
+    if x.voisins:
+        os.environ["PHNX_RAG_CONTEXTE"] = "1"
+    for o, (nom, _) in OPTIONS.items():
+        if getattr(x, "sans_" + o):
+            os.environ["PHNX_RAG_" + nom] = "0"
     K, V, store, lib = ouvrir(x.dossier, not x.sans_ocr, not x.sans_vecteurs, x.action in ("preparer", "serveur"), not x.sans_tri, (x.liens or x.action == "liens" or os.environ.get("RAG_LIENS") == "1") and not x.sans_liens, not x.sans_enchainement, x.paralleles, not x.sans_cache and x.action != "evaluer")
     import ocr_local as O
     from fastapi import HTTPException
     try:
         if x.action == "serveur":
-            return serveur(K, V, store, lib, x.port)
+            return serveur(K, V, store, lib, x.port, x.sessions)
         if x.action == "liens":
             import rag_graph as G
             r = G.explorer(lib.graphe("local"), lib.passages("local"), x.question) if G.actif() else None
@@ -311,6 +420,8 @@ def main():
                 print("\n[%d] %s\n%s" % (i, ou(p), p["text"]))
         elif x.action == "evaluer":
             evaluer(K, lib, base, x.questions, x.reponses)
+        elif x.action == "discuter":
+            return discuter(lib, MODES[x.mode])
         elif x.action == "demander":
             try:
                 r = asyncio.run(K.respond(lib, modele, llm(), "local", x.question))

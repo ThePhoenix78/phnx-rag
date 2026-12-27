@@ -1,13 +1,25 @@
 # Moteur RAG de Phnx
-Version 6 du 26/12/2026. Il répond à des questions à partir de vos documents, en local : recherche par le sens et par mots, second tri des passages, liens entre documents, réponse avec ses sources.
+Version 7.2 du 27/12/2026. Il répond à des questions à partir de vos documents, en local : recherche par le sens et par mots, second tri des passages, liens entre documents, réponse avec ses sources.
 
-**Nouveau dans la version 6** : même comportement, code réorganisé pour être repris facilement. Le plan des fichiers est au début de `DOCUMENTATION.md`.
+**Nouveau dans la version 7**
+- **Mode Discussion** : une vraie conversation, qui cherche dans vos documents quand il le faut.
+- **Rédaction plus sûre d'elle** : la réponse est donnée dès la première phrase, sans doute inutile.
+- **Relecture** : une réponse qui hésite est relue, et réécrite si un passage répond mieux. Aucune relecture ne garantit une réponse exacte.
+- **Comparaisons** : chaque élément comparé a sa propre recherche.
+- **Copies** : deux documents au texte strictement identique ne prennent qu'une place ; les autres titres sont cités.
+- **Sans jeton par défaut** sur cette machine. `--sessions` remet les jetons.
+
+Relecture et comparaisons s'éteignent séparément : `--no-relecture`, `--no-comparaisons`. Le regroupement des copies est toujours actif. `--voisins` montre aussi au modèle le texte avant et après chaque passage : éteint par défaut, car nos essais n'ont montré aucun gain pour 49 % de texte en plus.
+
+Nos mesures, sur des documents inventés avec Mistral 5 Nano : 83 % de réponses justes en version 6, 88 à 90 % en version 7. La relecture ajoute 2,5 secondes en moyenne, surtout sur les réponses hésitantes.
+
+**Version 6** : même comportement, code réorganisé pour être repris facilement. Le plan des fichiers est au début de `DOCUMENTATION.md`.
 
 **Version 5**
 - File d'attente : plusieurs personnes peuvent poser leurs questions ; chacune passe à son tour et voit sa place.
 - Une question simple passe devant les étapes d'une longue question.
 - `--paralleles 2` : deux demandes en même temps, si votre modèle de discussion sait le faire (`llama-server -np 2`). **Coupé par défaut.**
-- Même question, mêmes documents : la réponse revient aussitôt. `--sans-cache` coupe cela ; `"neuf": true` refait la recherche.
+- Même question, mêmes documents : la réponse revient aussitôt. `--no-cache` coupe cela ; `"neuf": true` refait la recherche.
 
 **Version 4**
 - Questions qui demandent de croiser plusieurs documents : si la première réponse est incomplète, une ou deux recherches s'enchaînent avec les noms trouvés (« qui appeler chez l'éditeur du logiciel de ce projet ? »).
@@ -36,6 +48,30 @@ venv/bin/python -m pip install -r requirements.txt
 venv/bin/python rag.py verifier
 ```
 
+## Discuter
+```
+python rag.py serveur --dossier D        puis ouvrez l'adresse affichée
+python rag.py discuter --dossier D       la même chose dans le terminal
+```
+Il faut un modèle de discussion (voir « Modèles à récupérer »). **Changer de mode**, à tout moment et sans perdre la conversation :
+
+| Mode | Ce qu'il fait | Dans la page | Au lancement du terminal | Pendant la conversation |
+|---|---|---|---|---|
+| Discussion + documents (par défaut) | discute, et cherche dans vos documents quand il le faut | menu Mode, en haut à droite | rien, ou `--mode auto` | `/auto` |
+| Documents seulement (RAG) | cherche toujours, ne complète jamais avec ses connaissances | menu Mode | `--mode rag` | `/rag` |
+| Discussion seulement | ne cherche jamais | menu Mode | `--mode discussion` | `/discussion` |
+
+Pour une seule question sans conversation, en RAG : `python rag.py demander --dossier D "question"`. Par l'API : `"mode": "auto"`, `"documents"` ou `"discussion"`.
+
+La réponse suit la langue de votre question. La page est en français ou en anglais, selon le navigateur ; le terminal est en français.
+
+- Il suit la conversation : après « Qui dirige l'atelier ? », « et son numéro ? » suffit. On peut aussi demander « résume » ou « fais-en un mail ».
+- Chaque réponse dit d'où elle vient. Celles tirées de vos documents gardent leurs sources et leurs contrôles. Si votre message a été complété pour la recherche, la question cherchée est montrée.
+- Si vos documents ne répondent pas à une question de culture générale, le modèle peut compléter avec ses connaissances. C'est affiché à part, avec un avertissement. Pour un fait qui vous est propre, il est chargé de ne rien compléter.
+- Hors de vos documents, le modèle peut se tromper : vérifiez.
+- La conversation n'est écrite nulle part : elle disparaît quand la page est fermée. Les droits de chaque compte restent les mêmes.
+- En automatique, choisir le chemin demande un court appel de plus au modèle à chaque message.
+
 ## Avec ou sans modèles
 L'OCR, la recherche par le sens et le second tri sont facultatifs. `python rag.py verifier` dit ce qui est actif.
 
@@ -50,7 +86,7 @@ Sans OCR, les pages scannées sont signalées, avec leur numéro. Rien n'est blo
 
 Les **liens entre documents** demandent le modèle de discussion, une seule fois par passage : environ 2 à 3 secondes chacun avec un modèle à 40 jetons par seconde, soit une heure pour 1 500 passages. `preparer --liens` les prépare et reprend où il en était ; `serveur --liens` le fait seul quand personne ne pose de question. Sans eux, les recherches enchaînées marchent quand même.
 
-Un modèle ajouté plus tard est pris en compte au lancement suivant. `--sans-ocr`, `--sans-vecteurs`, `--sans-tri` et `--sans-enchainement` coupent l'un ou l'autre, même installé. `--sans-enchainement` coupe les recherches enchaînées : réponse plus rapide, mais moins complète quand il faut croiser plusieurs documents.
+Un modèle ajouté plus tard est pris en compte au lancement suivant. `--no-ocr`, `--no-vecteurs`, `--no-tri` et `--no-enchainement` coupent l'un ou l'autre, même installé. `--no-enchainement` coupe les recherches enchaînées : réponse plus rapide, mais moins complète quand il faut croiser plusieurs documents.
 
 ## Modèles à récupérer
 | Quoi | Rôle | Où le mettre |
@@ -73,19 +109,28 @@ Phnx utilise Mistral 5 Nano, et avant lui Qwen4-35B, pour rédiger. `RAG_SOURCES
 | `preparer --dossier D` | lit les documents et les pages scannées, calcule les vecteurs. À relancer après un ajout |
 | `--liens`, avec `preparer`, `demander`, `evaluer` ou `serveur` | allume le graphe ; `preparer`  relie les noms d'un document à l'autre |
 | `--paralleles N`, avec `serveur` | N demandes au modèle en même temps (1 par défaut, 8 au plus) ; ou `RAG_PARALLELE=N` |
-| `--sans-cache` | ne garde aucune réponse |
+| `--no-cache` | ne garde aucune réponse |
 | `liens --dossier D "nom"` | tout ce qui est relié à un nom, avec le document qui l'écrit |
 | `chercher --dossier D "question"` | affiche les passages trouvés, sans modèle de discussion |
 | `demander --dossier D "question"` | réponse rédigée, avec ses sources |
-| `serveur --dossier D [--port 8765]` | API HTTP sur cette machine, préparation automatique quand le dossier change |
+| `discuter --dossier D [--mode auto\|documents\|discussion]` | conversation dans le terminal ; `/neuf` recommence, `/fin` quitte |
+| `serveur --dossier D [--port 8765] [--sessions]` | page de discussion et API HTTP sur cette machine, préparation automatique quand le dossier change |
 | `compte --dossier D ajouter NOM --acces "RH,Contrats" [--ecrire]` | compte limité à des sous-dossiers ; `liste`, `retirer NOM` |
 | `evaluer --dossier D --questions q.json [--reponses]` | mesure la recherche sur vos questions ; `--reponses` ajoute le modèle de discussion |
 
-L'API demande `Authorization: Bearer <jeton>`. Le jeton est affiché au lancement, ou fixé par `RAG_JETON`.
+Par défaut (`--no-sessions`), ni jeton ni connexion : ouvrez la page, ou appelez l'API directement.
 ```
-curl -H "Authorization: Bearer JETON" http://127.0.0.1:8765/knowledge
-curl -X POST -H "Authorization: Bearer JETON" -d "{\"question\": \"Quel est le loyer ?\"}" http://127.0.0.1:8765/knowledge/ask
+curl http://127.0.0.1:8765/knowledge
+curl -X POST -d "{\"question\": \"Quel est le loyer ?\"}" http://127.0.0.1:8765/knowledge/ask
+curl -X POST -d "{\"message\": \"Bonjour\", \"mode\": \"auto\"}" http://127.0.0.1:8765/discussion
 ```
+`/discussion` rend un `fil` : renvoyez-le tel quel avec le message suivant. Les clés d'application (`rag_…`) n'y donnent pas accès.
+
+**Avec ou sans jeton**
+- `--no-sessions` (par défaut) : toute personne ou tout programme de cette machine lit et modifie la base. Le serveur n'écoute que sur 127.0.0.1 et refuse les demandes venues d'un autre site ouvert dans le navigateur. Ne le placez pas derrière un accès public.
+- `--sessions` : chaque demande porte `Authorization: Bearer <jeton>`. Le jeton est affiché au lancement, ou fixé par `RAG_JETON`.
+- Si `RAG_JETON` est défini ou si des comptes existent, `--sessions` s'applique sans avoir à l'écrire : une protection déjà en place n'est jamais levée en silence. Un compte créé pendant que le serveur tourne ferme aussitôt l'accès libre.
+- **Mise à jour depuis une version 6 ou plus ancienne :** elles demandaient toujours un jeton. Ajoutez `--sessions` pour garder ce comportement, surtout si le serveur est joint par un tunnel ou un relais.
 
 ## Plusieurs utilisateurs
 ```
@@ -116,10 +161,11 @@ Limites : aucun nombre maximal de documents ; 50 Mo par fichier, 20 millions de 
 | `chat_service/ai_knowledge.py`, `rag_*.py`, `lo_convert.py`, `jsonstore.py`, `doc_lecture.py`, `pdf_engine.py`, `media_conversion.py`, `analysis_jail.py` | le moteur en service sur Phnx. Deux adaptations : `doc_lecture.py` accepte un « venv » Windows, `media_conversion.py` arrête les moteurs avec le programme hors de Windows |
 | `chat_service/ocr_qualite.py` | contrôle de qualité de l'OCR, identique à celui du service OCR de Phnx |
 | `chat_service/ocr_local.py` | OCR sans service à installer, écrit pour cette version |
+| `chat_service/discussion.py`, `page/` | mode Discussion et sa page, écrits pour cette version |
 | `chat_service/droits.py`, `chat_service/lecture_simple.py` | comptes et droits ; lecture sans Landlock |
 | `chat_service/drive.py`, `chat_service/security.py`, `feature_usage.py` | remplacements écrits pour cette version : un dossier du disque au lieu du Cloud, pas de quota |
 | `interface-phnx/` | la page /ia de Phnx, pour référence : elle a besoin du site |
-| `essais/` | `python -X utf8 essais/test_autonome.py` et `essais/test_droits.py` se lancent seuls (`test_autonome.py --reel` : avec les modèles) ; les autres demandent Phnx complet |
+| `essais/` | `python -X utf8 essais/test_autonome.py` et `essais/test_droits.py`, `essais/test_discussion.py` se lancent seuls (`--reel` sur le premier et le dernier : avec les modèles) ; les autres demandent Phnx complet |
 | `exemple/` | 32 documents inventés et 90 questions pour `evaluer` ; `exemple/liens` : 34 documents et 60 questions à croiser |
 | `documentation/` | dossiers de conception et mesures |
 
@@ -132,3 +178,4 @@ Le moteur crée un dossier caché `.rag` dans vos documents : vecteurs, liens, r
 - Linux : il faut Landlock (noyau 6.2 ou plus) pour isoler la lecture. Sinon, `RAG_LECTURE_SIMPLE=1` l'accepte sans.
 - Hors de Windows, la limite de mémoire des moteurs n'est pas appliquée.
 - Liens : les noms sont relevés par un modèle de langage, qui peut en oublier ou se tromper de relation. Ils servent à trouver des passages, jamais de preuve.
+- Le code de Phnx n'a pas de licence déclarée : décidez-en avant de le redistribuer. Les bibliothèques gardent la leur.

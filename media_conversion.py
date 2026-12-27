@@ -7,7 +7,7 @@ MAX_INPUT_BYTES=20*1024**3
 MAX_OUTPUT_BYTES=10*1024**3
 MAX_SECONDS=4*3600
 DEMUX={**dict.fromkeys(['mp4','mov','m4v','m4a','m4b','3gp','3g2'],'mov'),**dict.fromkeys(['mkv','webm','mka'],'matroska'),**dict.fromkeys(['ts','m2ts','mts'],'mpegts'),**dict.fromkeys(['mpeg','mpg','vob'],'mpeg'),**dict.fromkeys(['ogg','oga','ogv','opus'],'ogg'),**dict.fromkeys(['wmv','wma'],'asf'),**dict.fromkeys(['wav','wave'],'wav'),**dict.fromkeys(['aif','aiff','aifc'],'aiff'),'avi':'avi','flv':'flv','mp3':'mp3','flac':'flac','aac':'aac','amr':'amr','ac3':'ac3','au':'au'}
-LOCK_PATH=Path(os.environ.get('PHNX_MEDIA_CONVERT_LOCK','H:/phnx-media-conversions/worker.lock'))
+LOCK_PATH=Path(os.environ.get('PHNX_MEDIA_CONVERT_LOCK') or Path(__import__('tempfile').gettempdir())/'rag-conversion.lock')
 _local=threading.Lock()
 class MediaConversionError(RuntimeError):
     def __init__(self,detail):self.detail=detail;super().__init__(detail)

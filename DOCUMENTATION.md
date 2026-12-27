@@ -24,6 +24,7 @@ en fond   : passages -> modèle de discussion -> liens vérifiés (« Nordex fou
 | `rag_cles.py`, `rag_routes.py`, `rag_requete.py` | clés d'API, adresses web, contrôle des demandes |
 | `rag_etat.py` | tout ce qui est partagé pendant que le programme tourne, au même endroit |
 | `rag_extract.py`, `rag_ocr.py`, `doc_lecture.py` | lecture des formats et pages scannées |
+| `discussion.py` | mode Discussion : choix du chemin, conversation, complément |
 
 Pour changer un comportement : la stratégie est dans `rag_plan.plan`, le choix des passages dans `rag_vector.chercher`, la consigne donnée au modèle dans `rag_reponse.answer`.
 Aucune variable globale changeante dans ces modules, sauf `rag_etat` : un essai peut remplacer `etat().vecteurs`, ou tout recommencer avec `rag_etat.nouveau()`.
@@ -81,6 +82,14 @@ Question complexe non découpable, ou aucun passage convaincant : le modèle de 
 - Contrôle sans modèle : numéros de source inexistants et nombres absents des passages sont rendus dans `check`. Un nombre calculé par le modèle (une différence, un total) y figure aussi : c'est « à vérifier », pas « faux ».
 - Les passages sont présentés comme des données, jamais comme des ordres. Cela réduit le risque d'un document piégé, sans l'annuler.
 - Réponse dans la langue de la question. Adresse du modèle refusée si elle n'est pas locale.
+
+## 5 bis 2. Relecture et copies : `rag_controle`, `Parcours.relire`, `rag_plan.marquer_doublons`
+- Une réponse qui hésite (« aucun passage ne précise », « cependant »…) est relue : le modèle refait la recherche dans les passages, puis donne un avis (`conforme`, `fausse`, `incomplete`, `doute_inutile`). Les réponses nettes ne sont pas relues : la relecture n'y donnait que de fausses alertes.
+- Si l'avis n'est pas « conforme », la réponse est réécrite une fois. La première est gardée si la seconde est partielle, sans source, ou si le temps manque.
+- `check.status` : `not_applicable`, `checked`, `reviewed`, `to_check`, `unavailable`, `disabled`. Aucun ne garantit une réponse exacte.
+- Deux documents au texte strictement identique ne prennent qu'une place ; `also` donne les autres titres. Même titre dans deux dossiers : pas regroupés.
+- « Compare A et B » : une recherche par élément nommé. « Lequel de nos contrats… » : aucun nom, donc 12 passages au lieu de 8.
+- Une base modifiée pendant le calcul : la réponse est gardée si les documents cités n'ont pas changé, sinon erreur 409.
 
 ## 5 ter. Recherches enchaînées : `rag_reponse.Parcours`
 Trois niveaux, du plus rapide au plus complet :
@@ -173,3 +182,14 @@ Second tri de 12 passages : environ 4 s sur une carte T1000. Les réglages ont �
 - Réglages (seuils, nombre de passages) choisis sur les deux jeux mesurés ci-dessus : vérifiez sur vos documents avec `evaluer`.
 - Liens : relevés par un modèle, donc incomplets. Une question à trois documents n'aboutit pas toujours.
 - Après une mise à jour depuis une version précédente, les vecteurs sont recalculés une fois ; la recherche par mots répond en attendant.
+
+## Mode Discussion : `discussion.py`
+```
+message + conversation -> aiguillage (1 appel court) -> discussion : réponse du modèle, sans recherche
+                                                     -> documents  : question complète -> moteur habituel -> rien ? complément annoncé à part
+```
+- L'aiguillage redit aussi la question en entier (« et son numéro ? » -> « Quel est le numéro de Paul Martin ? »), car la recherche ne voit pas la conversation. Décision incomprise : recherche, avec le message tel quel.
+- Le moteur documentaire ne reçoit jamais la conversation : ses réponses ne s'appuient que sur les passages trouvés.
+- Dans le fil, « [1] » est remplacé par le nom du document : le numéro ne vaudrait plus rien au message suivant.
+- Le fil revient de l'appelant à chaque message : forme et tailles contrôlées, rôle « system » refusé, 40 messages gardés, environ 24 000 caractères relus.
+- Consignes données au modèle : `AIGUILLAGE`, `CONVERSATION`, `COMPLEMENT`, en tête du fichier.

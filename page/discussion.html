@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Discussion avec vos documents</title><link rel="stylesheet" href="/page/discussion.css"></head>
+<body>
+<header><h1>Vos documents</h1>
+<label><span>Mode </span><select id="mode" aria-label="Mode"><option value="auto">Discussion + documents (automatique)</option><option value="documents">Documents seulement (RAG)</option><option value="discussion">Discussion seulement</option></select></label>
+<button id="neuf" type="button" aria-label="Nouvelle conversation">Nouvelle<span> conversation</span></button><button id="compte" type="button" aria-label="Changer de jeton"><span>Changer de </span>jeton</button></header>
+<main id="fil" aria-live="polite"><p class="vide">Discutez librement, ou posez une question sur vos documents. L'assistant cherche dedans quand il le faut et montre ses sources.</p></main>
+<form id="envoi"><textarea id="texte" rows="2" maxlength="2000" aria-label="Votre message" placeholder="Votre message (Entrée pour envoyer)"></textarea><button id="ok">Envoyer</button></form>
+<dialog id="acces"><form method="dialog"><h2>Jeton d'accès</h2><p>Il est affiché au lancement du serveur, ou donné avec votre compte.</p>
+<input id="jeton" type="password" autocomplete="off" aria-label="Jeton d'accès"><p id="faux" role="alert"></p><button>Continuer</button></form></dialog>
+<script src="/page/discussion.js"></script></body></html>

@@ -7,7 +7,7 @@ lire(chemin) -> {"blocs": [[lieu, texte, genre, extra]], "avis": [...], "format"
 - Illisible : le fichier ne peut pas être lu ; le message dit précisément pourquoi.
 
 L'analyse tourne dans un processus séparé (lire_isole) : sans réseau et sans autre fichier sous Linux (Landlock + seccomp), mémoire et temps bornés
-partout. Même fichier dans F:/video et F:/opencode/service : les garder identiques.
+partout.
 """
 import csv
 import io
