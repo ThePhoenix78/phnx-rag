@@ -52,7 +52,7 @@ function addDoc(title = '', text = '', file = '', readonly = false) {
     if (readonly) { field.readOnly = true; if (tag === 'textarea' && !value) field.placeholder = 'Base volumineuse : ouvrez ce fichier depuis le cloud pour le lire.'; }
     label.append(field); box.append(label);
   }
-  if (readonly) { const n = document.createElement('p'); n.className = 'kb-hint'; n.textContent = 'Texte extrait du fichier (PDF, Word, tableur ou présentation) : modifiable depuis le cloud.'; box.append(n); }
+  if (readonly) { const n = document.createElement('p'); n.className = 'kb-hint'; n.textContent = 'Texte extrait du fichier (PDF, Word, tableur, présentation ou archive) : modifiable depuis le cloud.'; box.append(n); }
   const remove = document.createElement('button');
   remove.type = 'button'; remove.textContent = 'Retirer ce document';
   remove.onclick = () => {
@@ -78,7 +78,7 @@ function mode(kb) {
   el('open').setAttribute('aria-pressed', String(kb)); el('chat').setAttribute('aria-pressed', String(!kb));
 }
 el('chat').onclick = () => mode(false);
-const KINDS = {pdf:'PDF', doc:'Word', docx:'Word', xlsx:'Excel', xlsm:'Excel', csv:'CSV', pptx:'PowerPoint', md:'Texte', txt:'Texte'};
+const KINDS = {pdf:'PDF', doc:'Word', docx:'Word', xlsx:'Excel', xlsm:'Excel', csv:'CSV', pptx:'PowerPoint', md:'Texte', txt:'Texte', zip:'Archive', tar:'Archive', tgz:'Archive', tbz2:'Archive', txz:'Archive', gz:'Archive', bz2:'Archive', xz:'Archive', zim:'Archive'};
 const kindOf = name => KINDS[(String(name).split('.').pop() || '').toLowerCase()] || 'Texte';
 const kchars = n => n < 1000 ? n + ' car.' : Math.round(n / 1000) + ' k car.';
 function row(kind, cls, title, meta, off) {
@@ -95,11 +95,11 @@ function overview(base) {
   const rows = docs.map(d => {
     const n = d.chars ?? (d.text || '').length; used += n;
     const kind = kindOf(d.title);
-    return row(kind, 'kb-type-' + kind.toLowerCase(), d.title, kchars(n) + (d.readonly ? ' · lecture seule' : ''));
+    return row(kind, 'kb-type-' + kind.toLowerCase(), d.title, (d.inside ? d.inside + (d.inside > 1 ? ' documents · ' : ' document · ') : '') + kchars(n) + (d.readonly ? ' · lecture seule' : ''));
   });
   const ocrLabel = { queued: 'OCR en cours…', running: 'OCR en cours…', waiting: 'OCR en attente', error: 'OCR impossible' };
-  for (const o of base.ocr || []) rows.push(row('OCR', 'kb-type-off', o.name, (ocrLabel[o.state] || 'OCR') + (o.error ? ' : ' + o.error : ''), o.state === 'error'));
-  for (const path of skipped) rows.push(row('!', 'kb-type-off', path, 'non lu', true));
+  for (const o of base.ocr || []) rows.push(o.kind === 'archive' ? row('Archive', 'kb-type-off', o.name, o.done ? 'lecture en cours : ' + o.done + ' document(s) lus' : 'lecture en attente…') : row('OCR', 'kb-type-off', o.name, (ocrLabel[o.state] || 'OCR') + (o.error ? ' : ' + o.error : ''), o.state === 'error'));
+  for (const path of skipped) rows.push(row('!', 'kb-type-off', path, path.includes(' › ') ? 'à savoir' : 'non lu', true));
   el('overview').replaceChildren(...rows);
   const pct = Math.min(100, Math.round(used / 20000000 * 100));
   el('meter-fill').style.width = pct + '%';
