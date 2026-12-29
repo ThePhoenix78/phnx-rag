@@ -1,7 +1,7 @@
 """Moteur PDF commun du site et du chat (sans MuPDF).
 
-Toutes les opérations PDF du site passent par ce module : pypdfium2 (Apache/BSD), pypdf (BSD),
-pikepdf (MPL-2.0), reportlab (BSD), pdfplumber (MIT). PyMuPDF n'est plus utilisé.
+Toutes les opérations PDF du site passent par ce module : pypdfium2, pypdf,
+pikepdf, reportlab, pdfplumber. PyMuPDF n'est plus utilisé.
 
 Fonctions : check(), render(), merge(), compress(), has_signature(), strip_metadata(), overlay().
 Erreur métier : PdfRefused(message lisible).

@@ -1,4 +1,4 @@
-"""Recherche par le sens (BGE-M3, licence MIT) et second tri (bge-reranker-v2-m3, licence Apache 2.0), entièrement locaux.
+"""Recherche par le sens (BGE-M3) et second tri (bge-reranker-v2-m3), entièrement locaux.
 
 - Moteur : llama-server sur une petite carte graphique si elle a de la place (trois fois plus rapide), sinon processeur ; boucle locale, port et clé tirés au hasard ; lancé à la demande, arrêté après
   5 min sans travail, tué avec le chat (Job Windows).
@@ -314,7 +314,7 @@ class Index:
             c.execute("BEGIN IMMEDIATE")
             tout = {(f, bytes(h)): b for f, h, b in c.execute("SELECT file,h,vec FROM v")}
             epargnes = self.epargnes()
-            c.executemany("DELETE FROM v WHERE file=? AND h=?", [k for k in tout if k not in voulus and k[0] not in epargnes])
+            c.executemany("DELETE FROM v WHERE file=? AND h=?", [k for k in tout if k not in voulus and k[0].partition("#")[0] not in epargnes])
             c.execute("INSERT OR REPLACE INTO m VALUES('vu',?)", (str(int(time.time())),))
             c.execute("COMMIT")
         finally:

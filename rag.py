@@ -188,9 +188,10 @@ def llm():
 def page(app):
     """La page de discussion. Elle ne contient aucune donnée : tout passe par l'API, avec le jeton."""
     from fastapi.responses import FileResponse
-    E = {"Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    E = {"Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
          "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-cache"}
-    for adresse, nom, genre in (("/", "discussion.html", "text/html"), ("/page/discussion.js", "discussion.js", "text/javascript"), ("/page/discussion.css", "discussion.css", "text/css")):
+    for adresse, nom, genre in (("/", "discussion.html", "text/html"), ("/page/discussion.js", "discussion.js", "text/javascript"), ("/page/discussion.css", "discussion.css", "text/css"),
+                                  ("/page/logo.png", "logo.png", "image/png"), ("/page/favicon.png", "favicon.png", "image/png")):
         app.add_api_route(adresse, lambda nom=nom, genre=genre: FileResponse(ICI / "page" / nom, media_type=genre, headers=E), methods=["GET"], response_model=None)
 
 

@@ -1,5 +1,11 @@
+<img src="page/logo.png" alt="Logo" width="120">
+
 # Moteur RAG de Phnx
-Version 7.2 du 27/12/2026. Il répond à des questions à partir de vos documents, en local : recherche par le sens et par mots, second tri des passages, liens entre documents, réponse avec ses sources.
+Version 7.3 du 28/12/2026. Il répond à des questions à partir de vos documents, en local : recherche par le sens et par mots, second tri des passages, liens entre documents, réponse avec ses sources.
+
+**Nouveau dans la version 7.3**
+- **Archives lues sur place** : `.zip`, `.tar`, `.gz` et bibliothèques Kiwix `.zim`, sans rien décompresser sur le disque. Voir « Archives ».
+- **Langue de la réponse** : si le modèle répond quand même dans une autre langue que la question, la réponse est traduite, avec les mêmes chiffres et les mêmes sources.
 
 **Nouveau dans la version 7**
 - **Mode Discussion** : une vraie conversation, qui cherche dans vos documents quand il le faut.
@@ -91,10 +97,10 @@ Un modèle ajouté plus tard est pris en compte au lancement suivant. `--no-ocr`
 ## Modèles à récupérer
 | Quoi | Rôle | Où le mettre |
 |---|---|---|
-| `bge-m3-q8_0.gguf` (635 Mo, licence MIT), huggingface.co/ggml-org/bge-m3-Q8_0-GGUF | recherche par le sens, sur une carte NVIDIA avec 2 Go libres (trois fois plus rapide), sinon processeur | `modeles/`, ou `RAG_MODELE=chemin` |
-| `bge-reranker-v2-m3-Q8_0.gguf` (636 Mo, licence Apache 2.0), huggingface.co/gpustack/bge-reranker-v2-m3-GGUF | second tri, sur une carte NVIDIA avec 2 Go libres, sinon processeur | `modeles/`, ou `RAG_TRI=chemin` ; `RAG_TRI_CARTE=processeur` pour ne jamais utiliser la carte |
-| `llama-server` (llama.cpp, licence MIT), github.com/ggml-org/llama.cpp, version processeur suffisante, version CUDA pour un OCR plus rapide (essayé avec b13665) | fait tourner BGE-M3, le second tri et l'OCR | `llama.cpp/`, dans le PATH, ou `RAG_LLAMA=chemin` |
-| `Unlimited-OCR-Q6_K.gguf` (2,6 Go) et `mmproj-Unlimited-OCR-F16.gguf` (0,8 Go), huggingface.co/sahilchachra/Unlimited-OCR-GGUF, conversion du modèle Unlimited-OCR de Baidu (licence MIT) | lit les pages scannées | `modeles/`, ou `RAG_OCR_MODELE` et `RAG_OCR_MMPROJ` |
+| `bge-m3-q8_0.gguf` (635 Mo), huggingface.co/ggml-org/bge-m3-Q8_0-GGUF | recherche par le sens, sur une carte NVIDIA avec 2 Go libres (trois fois plus rapide), sinon processeur | `modeles/`, ou `RAG_MODELE=chemin` |
+| `bge-reranker-v2-m3-Q8_0.gguf` (636 Mo), huggingface.co/gpustack/bge-reranker-v2-m3-GGUF | second tri, sur une carte NVIDIA avec 2 Go libres, sinon processeur | `modeles/`, ou `RAG_TRI=chemin` ; `RAG_TRI_CARTE=processeur` pour ne jamais utiliser la carte |
+| `llama-server` (llama.cpp), github.com/ggml-org/llama.cpp, version processeur suffisante, version CUDA pour un OCR plus rapide (essayé avec b13665) | fait tourner BGE-M3, le second tri et l'OCR | `llama.cpp/`, dans le PATH, ou `RAG_LLAMA=chemin` |
+| `Unlimited-OCR-Q6_K.gguf` (2,6 Go) et `mmproj-Unlimited-OCR-F16.gguf` (0,8 Go), huggingface.co/sahilchachra/Unlimited-OCR-GGUF, conversion du modèle Unlimited-OCR de Baidu | lit les pages scannées | `modeles/`, ou `RAG_OCR_MODELE` et `RAG_OCR_MMPROJ` |
 | Un modèle de discussion au choix, servi par une API compatible OpenAI sur la même machine | rédige la réponse (`demander`) | `RAG_LLM_URL` (défaut `http://127.0.0.1:8080/v1`) et `RAG_LLM_MODELE` |
 
 Empreinte SHA-256 attendue de BGE-M3 : `aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173`.
@@ -143,8 +149,18 @@ python rag.py compte --dossier D ajouter marie --acces "RH,Contrats/2026"
 - Le jeton du serveur (`RAG_JETON`) voit tout : ne le partagez pas. Toute personne qui a accès au disque voit aussi les fichiers.
 
 ## Formats
-`.txt .md .csv .pdf .docx .xlsx .xlsm .pptx`. Anciens `.doc` : il faut le service LibreOffice de Phnx, non inclus ; ils sont signalés comme non lus.
+`.txt .md .csv .pdf .docx .xlsx .xlsm .pptx`. Aussi les archives, voir plus bas. Anciens `.doc` : il faut le service LibreOffice de Phnx, non inclus ; ils sont signalés comme non lus.
 Les images seules (photo JPG ou PNG) ne sont pas lues : mettez-les d'abord en PDF.
+
+## Archives
+`.zip .tar .tar.gz .tgz .tar.bz2 .tar.xz .gz .bz2 .xz`, et `.zim` (Kiwix) après `pip install libzim`. Pas de `.rar` ni de `.7z`.
+
+- Posez l'archive dans le dossier, sans l'ouvrir. Chaque document est lu en mémoire, un par un, dans un processus séparé et borné. Rien n'est écrit sur le disque.
+- Une réponse cite le document intérieur : « archive.zip › dossier/contrat.pdf », avec sa page.
+- Formats lus à l'intérieur : `.pdf .docx .xlsx .xlsm .pptx .csv .txt .md .html`. Une archive dans une archive n'est pas ouverte.
+- Limites : 5 000 documents par archive (`CHAT_RAG_ARCHIVE_DOCS`), 50 Mo et 200 000 caractères par document, 30 minutes, 20 millions de caractères pour toute la base. Si une bibliothèque Kiwix dépasse, les documents pris sont répartis dans toute la bibliothèque. Ce qui manque est dit.
+- Un PDF scanné dans une archive est signalé, pas lu : l'OCR écrit son texte à côté du PDF, ce qui est impossible ici. Sortez-le de l'archive.
+- Une archive est relue à chaque commande : avec une grosse archive, préférez `serveur`, qui la garde en mémoire.
 
 ## Pages scannées
 - `preparer` et `serveur` les lisent. `chercher` et `demander` n'attendent jamais l'OCR.
@@ -178,4 +194,3 @@ Le moteur crée un dossier caché `.rag` dans vos documents : vecteurs, liens, r
 - Linux : il faut Landlock (noyau 6.2 ou plus) pour isoler la lecture. Sinon, `RAG_LECTURE_SIMPLE=1` l'accepte sans.
 - Hors de Windows, la limite de mémoire des moteurs n'est pas appliquée.
 - Liens : les noms sont relevés par un modèle de langage, qui peut en oublier ou se tromper de relation. Ils servent à trouver des passages, jamais de preuve.
-- Le code de Phnx n'a pas de licence déclarée : décidez-en avant de le redistribuer. Les bibliothèques gardent la leur.

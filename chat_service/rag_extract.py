@@ -33,7 +33,11 @@ def _lu(path, name):
 
 
 def texte(path, name):
-    r = _lu(path, name)
+    return mettre_en_texte(_lu(path, name))
+
+
+def mettre_en_texte(r):
+    """Document lu -> texte de la base."""
     import doc_lecture
     if r["format"] == "pdf":              # chaque page annoncée, pour citer la page ; rien du tout pour un scan sans texte
         out, page = [], None

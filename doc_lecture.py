@@ -35,6 +35,15 @@ class Illisible(Exception):
     pass
 
 
+def _source(chemin):
+    """Un chemin tel quel, ou un document déjà en mémoire (octets : membre d'une archive)."""
+    return io.BytesIO(chemin) if isinstance(chemin, bytes) else chemin
+
+
+def _flux(chemin):
+    return io.BytesIO(chemin) if isinstance(chemin, bytes) else open(chemin, "rb")
+
+
 # ---------------------------------------------------------------- lieux
 _MOTS = {"page": "page", "paragraph": "paragraphe", "table": "tableau", "cell": "cellule", "slide": "diapositive", "shape": "bloc", "line": "ligne",
          "row": "ligne", "header": "en-tête", "footer": "pied de page", "note": "note", "comment": "commentaire", "textbox": "zone de texte",
@@ -61,7 +70,7 @@ def _est_texte(t):
 
 
 def _nature(chemin, texte_attendu=False):
-    with open(chemin, "rb") as f:
+    with _flux(chemin) as f:
         t = f.read(8192)
     if texte_attendu and _est_texte(t):                      # « MZ;Maputo », « GIF89a est un format », « ```\n%PDF-1.4 »
         return "texte"
@@ -69,7 +78,7 @@ def _nature(chemin, texte_attendu=False):
         return "pdf"
     if t[:4] == b"PK\x03\x04" or t[:4] == b"PK\x05\x06":
         try:
-            with zipfile.ZipFile(chemin) as z:
+            with zipfile.ZipFile(_source(chemin)) as z:
                 n = set(z.namelist())
                 if "word/document.xml" in n:
                     return "word"
@@ -92,14 +101,14 @@ def _nature(chemin, texte_attendu=False):
 
 
 def _ole_chiffre(chemin):
-    with open(chemin, "rb") as f:
+    with _flux(chemin) as f:
         b = f.read(MAX_BYTES)
     return "EncryptedPackage".encode("utf-16-le") in b
 
 
 def _controle_zip(chemin):
     try:
-        with zipfile.ZipFile(chemin) as z:
+        with zipfile.ZipFile(_source(chemin)) as z:
             l = z.infolist()
             if len(l) > 20000 or sum(i.file_size for i in l) > MAX_ZIP or any(
                     i.file_size > MAX_MEMBRE or (i.file_size >= 1024 ** 2 and i.file_size > max(1, i.compress_size) * 300) for i in l):
@@ -144,7 +153,7 @@ _MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 
 def _word(chemin):
     import docx
-    d = docx.Document(chemin)
+    d = docx.Document(_source(chemin))
     D = _Doc("word")
     zones, styles, suivi, images, ou = [], {}, [0, 0], [0], [""]      # ou : endroit en cours, pour situer les zones de texte
     try:
@@ -324,8 +333,8 @@ def _valeur(v, f):
 def _excel(chemin):
     import openpyxl
     D = _Doc("excel")
-    vals = openpyxl.load_workbook(io.BytesIO(open(chemin, "rb").read()), data_only=True, keep_links=False)
-    forms = openpyxl.load_workbook(io.BytesIO(open(chemin, "rb").read()), data_only=False, keep_links=False)
+    vals = openpyxl.load_workbook(io.BytesIO(_flux(chemin).read()), data_only=True, keep_links=False)
+    forms = openpyxl.load_workbook(io.BytesIO(_flux(chemin).read()), data_only=False, keep_links=False)
     vues, sans, objets = 0, 0, 0
     for ws in vals.worksheets:
         if D.plein():
@@ -368,7 +377,7 @@ def _ppt(chemin):
     from pptx import Presentation
     from pptx.util import Emu  # noqa: F401
     D = _Doc("ppt")
-    P = Presentation(chemin)
+    P = Presentation(_source(chemin))
     images = graph = 0
     for n, s in enumerate(P.slides, 1):
         if n > MAX_PARTS or D.plein():
@@ -474,7 +483,7 @@ def _pdf(chemin):
         raise Illisible("PDF protégé par mot de passe : il faut une copie sans mot de passe." if "mot de passe" in str(e) else "PDF abîmé ou incomplet : il ne s'ouvre pas.") from None
     try:
         import pdfplumber
-        plomb = pdfplumber.open(chemin)
+        plomb = pdfplumber.open(_source(chemin))
     except Exception:  # noqa: BLE001
         plomb = None
     images, vides, rates, codes = [], [], [], []
@@ -514,7 +523,7 @@ def _pdf(chemin):
             plomb.close()
     try:
         import pikepdf
-        with pikepdf.open(chemin) as p:
+        with pikepdf.open(_source(chemin)) as p:
             if "/Names" in p.Root and "/EmbeddedFiles" in p.Root.Names:
                 D.dit("Fichier(s) joint(s) à l'intérieur de ce PDF : non lus.")
             for i, pg in enumerate(p.pages[:MAX_PAGES], 1):
@@ -583,7 +592,7 @@ def separateur(texte, ext):
 
 
 def _texte(chemin, ext):
-    with open(chemin, "rb") as f:
+    with _flux(chemin) as f:
         t, enc = decoder(f.read(MAX_BYTES))
     D = _Doc("texte")
     if "\ufffd" in t[:200000]:
@@ -632,9 +641,9 @@ def _texte(chemin, ext):
 
 # ---------------------------------------------------------------- entrée
 def lire(chemin, nom=None):
-    """Analyse dans CE processus. Préférer lire_isole."""
+    """Analyse dans CE processus. Préférer lire_isole. `chemin` : fichier, ou octets d'un document déjà en mémoire (`nom` alors obligatoire)."""
     ext = os.path.splitext(nom or chemin)[1].lower()
-    taille = os.path.getsize(chemin)
+    taille = len(chemin) if isinstance(chemin, bytes) else os.path.getsize(chemin)
     if taille == 0:
         raise Illisible("Fichier vide (0 octet) : il n'y a rien à lire.")
     if taille > MAX_BYTES:

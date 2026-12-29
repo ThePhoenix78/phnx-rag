@@ -9,6 +9,7 @@ import time
 from collections import OrderedDict
 from pathlib import Path
 
+import rag_archive
 import rag_extract
 import rag_graph
 import rag_ocr
@@ -36,6 +37,23 @@ cut = rag_plan.decouper            # même découpage pour les deux recherches
 def cle_fichier(user, item):
     """Un fichier remplacé change de date ou de taille : son ancien texte ne sert plus."""
     return user, Path(item["name"]).suffix.lower(), item["id"], item.get("modified"), item.get("size")
+
+
+def regrouper(docs):
+    """Pour l'écran : une archive est une seule ligne, avec le nombre de ses documents. Elle se retire en entier."""
+    sortie, archives = [], {}
+    for d in docs:
+        if not d.get("archive"):
+            sortie.append(d)
+            continue
+        fichier = d["file"].partition("#")[0]
+        ligne = archives.get(fichier)
+        if ligne is None:
+            ligne = archives[fichier] = {"title": d["archive"], "text": "", "file": fichier, "readonly": True, "modified": d["modified"], "chars": 0, "inside": 0}
+            sortie.append(ligne)
+        ligne["chars"] += len(d["text"])
+        ligne["inside"] += 1
+    return sortie
 
 
 class Textes:
@@ -78,6 +96,7 @@ class Textes:
 
     def ranger(self, user, compte, signe, docs, ignores, rates, utiles):
         """Garde la base lue. `signe` absent : elle n'est pas complète, la prochaine question la relira. `utiles` : fichiers toujours là."""
+        etat().archives.garder(user, utiles)
         with self.verrou:
             self.rates[compte] = rates
             for cle in [cle for cle in self.fichiers if cle[0].lower() == user.lower() and cle not in utiles]:
@@ -106,6 +125,7 @@ class Textes:
 
     def oublier(self, dossier, user):
         """Plus aucun texte de ce membre en mémoire."""
+        etat().archives.garder(user)
         with self.verrou:
             self.bases.pop((str(dossier), user.lower()), None)
             self.rates.pop((str(dossier), user.lower()), None)
@@ -182,8 +202,9 @@ class Library:
         base = dict(base)
         morceaux = self.prets(user, base)[0]
         base.pop("signe", None)
+        base["documents"] = regrouper(base["documents"])
         lourd = sum(len(d["text"]) for d in base["documents"]) > ALLEGE
-        base["documents"] = [dict(d, chars=len(d["text"]), text="" if lourd and d.get("readonly") else d["text"]) for d in base["documents"]]
+        base["documents"] = [dict(d, chars=d.get("chars", len(d["text"])), text="" if lourd and d.get("readonly") else d["text"]) for d in base["documents"]]
         return dict(base, index=rag_vector.etat(self.index(user), morceaux, lambda: self.passages(user)),
                     graph=rag_graph.etat(self.graphe(user), morceaux, lambda: self.passages(user)))
 
@@ -250,6 +271,21 @@ class Library:
         travail = rag_ocr.queue(user, item, item["parent"], self.store.blob_path(user, item["id"]), self._ocr_write, scans)
         return {"file": item["id"], "name": item["path"], "state": travail["state"], "error": travail.get("error", ""), "pages": scans[:500]}
 
+    def _archive(self, user, item):
+        """Documents d'une archive lue sur place : (documents, avis), ou l'avancement si elle se lit encore. Lève Unreadable."""
+        chemin = self.store.blob_path(user, item["id"])
+
+        def fini():
+            signal = getattr(self.store, "a_change", None)
+            if signal:
+                signal(user)                                   # la base se relit et ses vecteurs se calculent
+        lu = etat().archives.demander(cle_fichier(user, item), chemin, item["name"], fini)
+        if "state" in lu:
+            return {"file": item["id"], "name": item["path"], "state": lu["state"], "error": "", "pages": [], "kind": "archive", "done": lu["done"]}
+        docs = [{"title": rag_archive.titre(item["name"], nom), "text": texte, "archive": item["name"][:150], "modified": item.get("modified"), "readonly": True,
+                 "file": "%s#%s" % (item["id"], hashlib.sha256(("%d/%s" % (n, nom)).encode()).hexdigest()[:16])} for n, nom, texte in lu["docs"]]
+        return docs, lu["avis"]
+
     def _files(self, user, folder):
         """(documents, fichiers non lus, pages en cours d'OCR, signature ou None si la base n'est pas complète)."""
         fichiers = self._lister(user, folder)
@@ -263,6 +299,29 @@ class Library:
         for item in fichiers:
             extension = Path(item["name"]).suffix.lower()
             office = extension in rag_extract.EXT
+            if rag_archive.est_archive(item["name"]) and total < MAX_TOTAL:
+                utiles.add(cle_fichier(user, item))
+                try:
+                    lu = self._archive(user, item)
+                except (OSError, DriveError, rag_extract.Unreadable) as erreur:
+                    complete = complete and not isinstance(erreur, (OSError, DriveError))
+                    rates.add(item["id"])
+                    ignores.append("%s (%s)" % (item["path"], erreur) if isinstance(erreur, rag_extract.Unreadable) else item["path"])
+                    continue
+                if isinstance(lu, dict):
+                    rates.add(item["id"])                      # ses anciens vecteurs restent pendant la lecture
+                    ocr.append(lu)
+                    continue
+                ignores += ["%s › %s" % (item["path"], avis) for avis in lu[1]]
+                gardes = 0
+                for doc in lu[0]:
+                    if total + len(doc["text"]) > MAX_TOTAL:
+                        ignores.append("%s › %d document(s) au-delà de la limite de la base" % (item["path"], len(lu[0]) - gardes))
+                        break
+                    total += len(doc["text"])
+                    gardes += 1
+                    docs.append(doc)
+                continue
             if (extension not in TEXT_EXT and not office) or total >= MAX_TOTAL:
                 ignores.append(item["path"])
                 continue
@@ -323,7 +382,7 @@ class Library:
             raise HTTPException(e.status, e.detail)
         stamp = json.dumps([meta.get("version"), [(d["file"], d["modified"]) for d in docs]])
         return {"version": hashlib.sha256(stamp.encode()).hexdigest()[:24], "instructions": meta.get("instructions", ""),
-                "documents": [{k: d[k] for k in ("title", "text", "file", "readonly", "modified")} for d in docs],
+                "documents": [{k: d[k] for k in ("title", "text", "file", "readonly", "modified", "archive") if k in d} for d in docs],
                 "skipped": skipped, "folder": folder, "ocr": ocr, "signe": signe}
 
     def save(self, user, data):
@@ -369,7 +428,7 @@ class Library:
 
     def _synchroniser(self, user, current, checked):
         """Reporte dans le cloud ce que le membre a changé à l'écran : textes, titres, ajouts et retraits."""
-        folder, old, kept = current["folder"], {d["file"]: d for d in current["documents"]}, set()
+        folder, old, kept = current["folder"], {d["file"]: d for d in regrouper(current["documents"])}, set()
         for doc in checked:
             fid = doc.get("file") if doc.get("file") in old else None
             if not fid:

@@ -11,6 +11,7 @@ _courant = None
 
 class Etat:
     def __init__(self):
+        import rag_archive
         import rag_base                      # importés ici : ces modules se servent eux-mêmes de `etat()`
         import rag_file
         import rag_graph
@@ -23,6 +24,7 @@ class Etat:
         self.file = rag_file.File()                    # qui passe, et dans quel ordre
         self.reponses = rag_file.Cache()               # réponses déjà données
         self.textes = rag_base.Textes()                # documents lus et découpés
+        self.archives = rag_archive.Archives()         # archives lues sur place
         self.verrou_journal = threading.Lock()
 
 

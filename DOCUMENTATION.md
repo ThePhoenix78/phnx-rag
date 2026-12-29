@@ -23,6 +23,7 @@ en fond   : passages -> modèle de discussion -> liens vérifiés (« Nordex fou
 | `rag_file.py` | file d'attente et réponses gardées |
 | `rag_cles.py`, `rag_routes.py`, `rag_requete.py` | clés d'API, adresses web, contrôle des demandes |
 | `rag_etat.py` | tout ce qui est partagé pendant que le programme tourne, au même endroit |
+| `rag_archive.py` | archives lues sur place, dans un processus séparé |
 | `rag_extract.py`, `rag_ocr.py`, `doc_lecture.py` | lecture des formats et pages scannées |
 | `discussion.py` | mode Discussion : choix du chemin, conversation, complément |
 

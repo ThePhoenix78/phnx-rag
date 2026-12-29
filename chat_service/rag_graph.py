@@ -184,7 +184,7 @@ class Graphe:
             c.execute("BEGIN IMMEDIATE")
             tout = {(f, bytes(h)): (fait, n) for f, h, fait, n in c.execute("SELECT file,h,fait,essais FROM passage")}
             garde = self.epargnes()
-            morts = [k for k in tout if k not in voulus and k[0] not in garde]
+            morts = [k for k in tout if k not in voulus and k[0].partition("#")[0] not in garde]
             c.executemany("DELETE FROM lien WHERE file=? AND h=?", morts)
             c.executemany("DELETE FROM passage WHERE file=? AND h=?", morts)
             liens = [((f, bytes(h)), a, ta, r, b, tb) for f, h, a, ta, r, b, tb in c.execute("SELECT * FROM lien") if (f, bytes(h)) in voulus]
